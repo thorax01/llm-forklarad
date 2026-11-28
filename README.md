@@ -1,6 +1,6 @@
 # LLM förklarad
 
-Sex korta animationer som förklarar, en sak i taget, hur en stor
+Åtta korta animationer som förklarar, en sak i taget, hur en stor
 språkmodell (LLM) som ChatGPT eller Claude skriver text. De är gjorda för att
 visas på en stor skärm medan någon pratar, och varje animation finns på fyra
 nivåer.
@@ -13,6 +13,8 @@ nivåer.
 | 4 | `04-attention.html` | För att förstå ett ord tittar modellen på orden före. |
 | 5 | `05-temperatur.html` | Ett reglage styr hur djärvt modellen väljer ord. |
 | 6 | `06-traning.html` | Modellen lär sig genom att gissa, jämföra med facit och justera. |
+| 7 | `07-fortraning.html` | Förträning: nästa-token-gissning på enorma mängder text. |
+| 8 | `08-eftertraning.html` | Efterträning: från textgissare till hjälpsam assistent. |
 
 Allt är ren HTML, CSS och JavaScript i fristående filer. Det behövs ingen
 installation och ingen internetuppkoppling.
@@ -21,7 +23,7 @@ installation och ingen internetuppkoppling.
 
 1. Dubbelklicka på `index.html`. Den öppnas i webbläsaren.
 2. Tryck **F11** för helskärm.
-3. Välj nivå och klicka på en animation (eller tryck 1–6).
+3. Välj nivå och klicka på en animation (eller tryck 1–8).
 
 Animationerna öppnas pausade på första steget. Tryck mellanslag för att
 starta, eller stega fram med →.
@@ -32,7 +34,7 @@ starta, eller stega fram med →.
 
 | Tangent | Gör |
 |---|---|
-| 1–6 | Öppnar animation 1–6 |
+| 1–8 | Öppnar animation 1–8 |
 | Q / W / E / R | Väljer nivå 1 / 2 / 3 / 4 |
 
 **I en animation**

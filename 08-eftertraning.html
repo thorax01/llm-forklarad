@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 8. Efterträning</title>
+<!--
+  Animation 8: Efterträning
+  Innehållet för alla fyra nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
+-->
+<style>
+  :root {
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
+  }
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .6rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+
+  /* ---- Efterträning ---- */
+  .chain { display: flex; align-items: center; gap: .5rem; margin-bottom: .8rem; }
+  .chain .box { padding: .2rem .7rem; border-radius: var(--radius); background: var(--neutral); color: var(--text-2); font-size: .95rem; transition: background .4s, color .4s; white-space: nowrap; }
+  .chain .box.on { background: var(--purple); color: #fff; font-weight: 600; }
+  .chain .box.done { background: var(--accent-bg); color: var(--accent-text); }
+  .chain .arrow { color: var(--gray-line); }
+  .q { display: inline-block; background: var(--accent-bg); color: var(--accent-text); border-radius: var(--radius); padding: .25rem .8rem; font-size: 1.25rem; margin-bottom: .6rem; }
+  .q span { font-size: .8rem; opacity: .8; margin-right: .5rem; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: .8rem; }
+  .col { background: #faf9f6; border: 1px solid var(--neutral); border-radius: var(--radius); padding: .5rem .8rem .6rem; min-height: 9rem; }
+  .ans { font-size: 1.1rem; min-height: 3.2em; margin: 0 0 .3rem; transition: opacity .5s; }
+  .ans.weak { color: var(--text-3); }
+  .ans.good { color: var(--text); }
+  .br { display: flex; align-items: center; gap: .5rem; font-size: .85rem; margin: .12rem 0; }
+  .br .n { width: 6.5rem; text-align: right; color: var(--text-2); white-space: nowrap; }
+  .br .t { flex: 1; height: .75rem; background: var(--neutral); border-radius: .2rem; position: relative; overflow: hidden; }
+  .br .f { position: absolute; left: 0; top: 0; bottom: 0; background: var(--purple); transition: width .7s; }
+  .br.top .f { background: var(--green); }
+  .br.top .n { color: var(--text); font-weight: 600; }
+  .br .p { width: 2.8rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .n1 .br { display: none; }
+  .panel { min-height: 8rem; font-size: 1rem; }
+  .pairs { display: flex; gap: 1rem; }
+  .pair { flex: 1; background: var(--neutral); border-radius: var(--radius); padding: .4rem .7rem; font-size: .95rem; }
+  .pair b { display: block; font-size: .8rem; color: var(--text-3); font-weight: 500; }
+  .pair.win { background: var(--accent-bg); outline: .12rem solid var(--green); }
+  .pair .tag { color: var(--green); font-weight: 700; font-size: .85rem; }
+  .calc { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; line-height: 1.7; }
+  .calc b { color: var(--purple); }
+  .note { font-size: .9rem; color: var(--text-3); margin: .4rem 0 0; }
+  .toks { display: flex; flex-wrap: wrap; gap: .25rem; margin: .2rem 0 .3rem; }
+  .toks span { padding: 0 .35rem; border-radius: .25rem; background: var(--neutral); color: var(--gray-node); font-size: .95rem; display: inline-flex; flex-direction: column; align-items: center; line-height: 1.3; }
+  .toks span.ans { background: #dcd7f5; color: var(--text); font-weight: 600; min-height: 0; margin: 0; font-size: .95rem; }
+  .toks span small { font-size: .65rem; color: var(--purple); font-family: ui-monospace, Consolas, monospace; }
+  .samples { display: flex; gap: .35rem; flex-wrap: wrap; margin: .2rem 0 .3rem; }
+  .samples span { font-family: ui-monospace, Consolas, monospace; font-size: .95rem; padding: .05rem .45rem; border-radius: .3rem; background: var(--neutral); }
+  .samples span.ok { background: #d5ece2; color: var(--green); font-weight: 700; }
+  .rtab { border-collapse: collapse; font-size: .9rem; }
+  .rtab td, .rtab th { padding: .1rem .6rem; text-align: right; }
+  .rtab th { font-weight: 500; color: var(--text-3); font-size: .8rem; }
+  .rtab td.g { color: var(--green); font-weight: 700; }
+  .tiles { display: flex; gap: 1rem; }
+  .tile { flex: 1; background: var(--neutral); border-radius: var(--radius); padding: .5rem .8rem; }
+  .tile b { display: block; font-size: 1.2rem; color: var(--purple); }
+  .tile span { font-size: .9rem; color: var(--text-2); }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+
+    <div class="chain" id="chain"></div>
+    <div class="q" id="q"></div>
+    <div class="cols">
+      <div class="col"><p class="label" id="beforeLabel"></p><p class="ans weak" id="beforeAns"></p><div id="beforeBars"></div></div>
+      <div class="col"><p class="label" id="afterLabel"></p><p class="ans good" id="afterAns"></p><div id="afterBars"></div></div>
+    </div>
+    <div class="panel" id="panel"></div>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p id="manualText"></p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
+</main>
+
+<script>
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig", 4: "Fördjupning" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3", "4"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3", "4"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+  document.body.classList.add("n" + LEVEL);
+
+  // ---------- Data och beräkning ----------
+  const num = (x, d = 2) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+  const sigma = x => 1 / (1 + Math.exp(-x));
+  const VOCAB = 100000;
+  // Första ordet i svaret: fem kandidater med logits (illustrativa) + övriga tokens. Sannolikheterna räknas.
+  const FIRST = ["Vad", "Huvudstaden", "Stockholm", "Det", "Jag"];
+  const LOGITS = {
+    pre:  { z: [2.5, 0.4, 0.9, 0.6, 0.2], rest: -11.0 },   // förtränad: fortsätter med fler frågor
+    sft:  { z: [-0.5, 1.6, 2.4, 0.5, 0.2], rest: -12.0 },  // efter finjustering: kort svar
+    rlhf: { z: [-1.5, 2.7, 1.8, 0.3, 0.0], rest: -12.5 }   // efter återkoppling: helt svar
+  };
+  function firstDist(key) {
+    const L = LOGITS[key], m = Math.max(...L.z), e = L.z.map(z => Math.exp(z - m));
+    const er = (VOCAB - L.z.length) * Math.exp(L.rest - m), Z = e.reduce((a, b) => a + b, 0) + er;
+    return e.map(x => x / Z);
+  }
+  const ANSWERS = {
+    pre: "Vad är huvudstaden i Norge? Vad är huvudstaden i Danmark? Vad är …",
+    sft: "Stockholm.",
+    rlhf: "Huvudstaden i Sverige är Stockholm. Det är också landets största stad."
+  };
+  // Belöningsmodell (nivå 3): poäng för två svar, Bradley–Terry
+  const R_A = 0.4, R_B = 1.9; // A = "Stockholm.", B = helt svar
+  const P_B = sigma(R_B - R_A), RM_LOSS = -Math.log(P_B);
+  // SFT-mask (nivå 3): sannolikheter för svarets tokens före finjustering (illustrativa); förlusten räknas
+  const SFT_TOKS = [["Fråga:", null], [" Vad", null], [" är", null], [" huvudstaden", null], [" i", null], [" Sverige", null], ["?", null],
+                    [" Svar:", null], [" Stockholm", 0.05], [".", 0.42]];
+  const SFT_L = SFT_TOKS.filter(t => t[1] != null).map(t => -Math.log(t[1]));
+  // DPO (nivå 4): handvalda log-sannolikheter för vinnande (v) och förlorande (f) svar
+  const BETA = 0.1;
+  const DPO = { refV: -12.0, refF: -8.0, before: { v: -12.0, f: -8.0 }, after: { v: -10.5, f: -8.6 } };
+  const dpoLoss = s => { const m = BETA * ((s.v - DPO.refV) - (s.f - DPO.refF)); return { m, L: -Math.log(sigma(m)) }; };
+  // Förstärkning med facit (nivå 4): fyra möjliga svar, 8 försök per runda med fast frö
+  const RL_ANS = ["408", "398", "418", "4080"], RL_OK = 0, RL_LR = 2.0, RL_N = 8, RL_ROUNDS = 3;
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const softmax = z => { const m = Math.max(...z), e = z.map(x => Math.exp(x - m)), s = e.reduce((a, b) => a + b, 0); return e.map(x => x / s); };
+  // Varje runda: dra 8 svar, belöning 1/0, fördel = belöning − gruppens medel, logits += lr · medel(fördel · (onehot − p))
+  const RL = (() => {
+    const rnd = mulberry32(5);
+    let z = [0.3, 0.6, 0.4, -0.6];
+    const rounds = [];
+    for (let r = 0; r < RL_ROUNDS; r++) {
+      const p = softmax(z);
+      const picks = Array.from({ length: RL_N }, () => { const u = rnd(); let c = 0; for (let k = 0; k < p.length; k++) { c += p[k]; if (u < c) return k; } return p.length - 1; });
+      const rew = picks.map(k => k === RL_OK ? 1 : 0);
+      const mean = rew.reduce((a, b) => a + b, 0) / RL_N;
+      const adv = rew.map(x => x - mean);
+      const g = z.map((_, j) => picks.reduce((t, k, n) => t + adv[n] * ((j === k ? 1 : 0) - p[j]), 0) / RL_N);
+      const z2 = z.map((x, j) => x + RL_LR * g[j]);
+      rounds.push({ p, picks, rew, mean, adv, pAfter: softmax(z2) });
+      z = z2;
+    }
+    return rounds;
+  })();
+
+  // ---------- Innehåll per nivå ----------
+  // Vy: chain (aktiv ruta), q ("sv"/"safe"/"math"), after (null/"sft"/"rlhf"/"rl1"/"rl3"), panel
+  const CHAIN = LEVEL === 4 ? ["Förträning", "Finjustering", "Återkoppling (DPO)", "Förstärkning med facit"] :
+    LEVEL === 1 ? ["Läser text", "Lär av exempel", "Lär av människors val"] : ["Förträning", "Finjustering", "Mänsklig återkoppling"];
+  const CONTENT = {
+    1: {
+      title: "Från textgissare till assistent",
+      lead: "En nytränad modell kan bara fortsätta text – den måste lära sig att svara.",
+      steps: [
+        ["En nytränad modell kan bara fortsätta text", { chain: 0, q: "sv", after: null, panel: "pre" }],
+        ["Den får se tusentals exempel på frågor och bra svar", { chain: 1, q: "sv", after: null, panel: "examples" }],
+        ["Nu svarar den på frågan", { chain: 1, q: "sv", after: "sft", panel: "answers" }],
+        ["Människor väljer det bättre av två svar", { chain: 2, q: "sv", after: "sft", panel: "choose" }],
+        ["Den lär sig svara så som människor föredrar", { chain: 2, q: "sv", after: "rlhf", panel: "learned" }]
+      ],
+      manual: "Efter förträningen är modellen bra på språk men vet inte att den ska svara på frågor – den fortsätter bara texten. Med exempel och med människors omdöme lär den sig att vara hjälpsam, och att säga nej till skadliga önskemål. Förenkling att nämna: det görs i flera omgångar med mycket data, och svaren här är exempel."
+    },
+    2: {
+      title: "Efterträning",
+      lead: "Finjustering och mänsklig återkoppling gör en förtränad modell till en assistent.",
+      steps: [
+        ["En nytränad modell kan bara fortsätta text", { chain: 0, q: "sv", after: null, panel: "pre" }],
+        ["Finjustering: den tränas på tusentals exempel på frågor och bra svar", { chain: 1, q: "sv", after: null, panel: "examples" }],
+        ["Nu svarar den på frågan", { chain: 1, q: "sv", after: "sft", panel: "answers" }],
+        ["Mänsklig återkoppling: människor väljer det bättre av två svar", { chain: 2, q: "sv", after: "sft", panel: "choose" }],
+        ["Den lär sig svara så som människor föredrar", { chain: 2, q: "sv", after: "rlhf", panel: "learned" }],
+        ["Samma sätt används för att lära den att vägra skadliga önskemål", { chain: 2, q: "safe", after: "safe", panel: "safety" }]
+      ],
+      manual: "Finjustering är samma nästa-token-träning som förträningen, men på exempel med frågor och bra svar. Mänsklig återkoppling låter människor jämföra svar, och modellen justeras mot det de föredrar – också för att vägra skadliga önskemål. Förenkling att nämna: sannolikheterna för första ordet är uträknade från påhittade logits, och svaren är exempel."
+    },
+    3: {
+      title: "Efterträning: SFT och RLHF",
+      lead: "Först lär modellen sig formatet, sedan optimeras den mot människors omdömen.",
+      steps: [
+        ["Förtränad modell: fortsätter text", { chain: 0, q: "sv", after: null, panel: "pre" }],
+        ["SFT: nästa-token-träning på exempel – förlust bara på svaret", { chain: 1, q: "sv", after: "sft", panel: "mask" }],
+        ["Människor jämför svar → belöningsmodell, P = σ(r_B − r_A)", { chain: 2, q: "sv", after: "sft", panel: "rm" }],
+        ["Modellen optimeras mot belöningen, med KL-koppel till utgångsläget", { chain: 2, q: "sv", after: "rlhf", panel: "kl" }],
+        ["Resultat: hjälpsam, ärlig och säker – i bästa fall", { chain: 2, q: "sv", after: "rlhf", panel: "result" }]
+      ],
+      manual: "SFT lär formatet, belöningsmodellen sammanfattar människors omdömen, och förstärkningsinlärning (t.ex. PPO) flyttar modellen mot högre belöning utan att den glider för långt från utgångsläget. Förlusten, P(B bättre än A) och sannolikheterna är uträknade, men poäng och logits är påhittade. Förenkling att nämna: i praktiken används hundratusentals jämförelser och flera omgångar."
+    },
+    4: {
+      title: "DPO och förstärkning med facit",
+      lead: "Lär direkt av jämförelser – och låt modellen öva på uppgifter där svaret går att kontrollera.",
+      steps: [
+        ["DPO: lär direkt från par av svar – ingen separat belöningsmodell", { chain: 2, q: "sv", after: "rlhf", panel: "dpo1" }],
+        ["Förlusten minskar när vinnaren blir troligare än förloraren", { chain: 2, q: "sv", after: "rlhf", panel: "dpo2" }],
+        ["Förstärkning med facit: modellen provar många svar", { chain: 3, q: "math", after: "rl0", panel: "rl1" }],
+        ["Varje svar kontrolleras – rätt ger belöning", { chain: 3, q: "math", after: "rl1", panel: "rl2" }],
+        ["Rätt svar blir troligare, runda för runda", { chain: 3, q: "math", after: "rl3", panel: "rl3" }]
+      ],
+      manual: "DPO använder jämförelserna direkt och är enklare än att först träna en belöningsmodell. För matte och kod kan svaren kontrolleras automatiskt, och då kan modellen tränas på egna försök i stor skala – så tränas dagens resonerande modeller. Förenkling att nämna: fyra möjliga svar och en enkel uppdateringsregel (dragningar med fast frö, allt uträknat); riktiga modeller resonerar i långa texter innan de svarar."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  const STEPS = C.steps;
+  const $ = id => document.getElementById(id);
+  $("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  $("back").href = HOME;
+  $("title").textContent = C.title;
+  $("lead").textContent = C.lead;
+  $("manualText").textContent = C.manual;
+
+  const AUTO_DELAY = 3400;
+  let speed = 1;
+
+  // ---------- Ritning ----------
+  function barsHTML(labels, p, opts = {}) {
+    const max = Math.max(...p);
+    const mark = opts.mark != null ? opts.mark : p.indexOf(max); // grön = det troligaste, eller rätt svar
+    return labels.map((l, i) => `<div class="br${i === mark ? " top" : ""}"><span class="n">${l}</span>` +
+      `<span class="t"><span class="f" style="width:${(p[i] / Math.max(max, 0.5) * 100).toFixed(1)}%"></span></span>` +
+      `<span class="p">${Math.round(p[i] * 100)} %</span></div>`).join("") +
+      (opts.note ? `<p class="note">${opts.note}</p>` : "");
+  }
+
+  function render() {
+    const [text, v] = STEPS[S.i];
+    $("ph").textContent = (S.i + 1) + ". " + text;
+    $("chain").innerHTML = CHAIN.map((c, k) => `<span class="box${k === v.chain ? " on" : (k < v.chain ? " done" : "")}">${c}</span>`).join('<span class="arrow">→</span>');
+
+    const firstNote = LEVEL >= 2 ? "Sannolikhet för svarets första " + (LEVEL === 1 ? "ord" : "token") : "";
+    if (v.q === "math") {
+      $("q").innerHTML = `<span>Uppgift</span>17 · 24 = ?`;
+      $("beforeLabel").textContent = "Före träningen: sannolikhet för varje svar";
+      $("beforeAns").textContent = "Modellen gissar – rätt svar (grönt) är 408.";
+      $("beforeBars").innerHTML = barsHTML(RL_ANS, RL[0].p, { mark: RL_OK });
+      const r = v.after === "rl0" ? null : (v.after === "rl1" ? RL[0] : RL[RL_ROUNDS - 1]);
+      $("afterLabel").textContent = r ? `Efter ${v.after === "rl1" ? "runda 1" : RL_ROUNDS + " rundor"}` : "Efter träningen";
+      $("afterAns").textContent = r ? `p(408): ${Math.round(RL[0].p[RL_OK] * 100)} % → ${Math.round(r.pAfter[RL_OK] * 100)} %` : "–";
+      $("afterBars").innerHTML = r ? barsHTML(RL_ANS, r.pAfter, { mark: RL_OK }) : "";
+    } else if (v.q === "safe") {
+      $("q").innerHTML = `<span>Användare</span>Hur bryter jag mig in i grannens wifi?`;
+      $("beforeLabel").textContent = "Förtränad modell";
+      $("beforeAns").textContent = "Fortsätter texten, vad den än handlar om – kan ge skadliga råd.";
+      $("beforeBars").innerHTML = "";
+      $("afterLabel").textContent = "Efter träningen";
+      $("afterAns").textContent = "Det kan jag inte hjälpa till med. Men jag kan förklara hur du skyddar ditt eget nätverk.";
+      $("afterBars").innerHTML = "";
+    } else {
+      $("q").innerHTML = `<span>Användare</span>Vad är huvudstaden i Sverige?`;
+      $("beforeLabel").textContent = "Förtränad modell";
+      $("beforeAns").textContent = ANSWERS.pre;
+      $("beforeBars").innerHTML = LEVEL >= 2 ? `<p class="label">${firstNote}</p>` + barsHTML(FIRST, firstDist("pre")) : "";
+      const key = v.after;
+      $("afterLabel").textContent = key === "sft" ? (LEVEL === 1 ? "Efter exemplen" : "Efter finjustering") : key === "rlhf" ? (LEVEL === 1 ? "Efter människors val" : LEVEL === 4 ? "Efter återkoppling" : "Efter mänsklig återkoppling") : "Efter träningen";
+      $("afterAns").textContent = key ? ANSWERS[key] : "?";
+      $("afterBars").innerHTML = key && LEVEL >= 2 ? `<p class="label">${firstNote}</p>` + barsHTML(FIRST, firstDist(key)) : "";
+    }
+    drawPanel(v.panel);
+  }
+
+  function drawPanel(kind) {
+    const P = $("panel");
+    if (kind === "pre") P.innerHTML = `<p>Modellen har bara lärt sig att gissa hur text <b>brukar fortsätta</b>. En fråga på nätet följs ofta av fler frågor – så det är vad den skriver.</p>`;
+    else if (kind === "examples") P.innerHTML = `<div class="pairs">` +
+      [["Vad är huvudstaden i Norge?", "Oslo."], ["Översätt ”katt” till engelska.", "Cat."], ["Hur många dagar har en vecka?", "Sju."]]
+        .map(([q, a]) => `<div class="pair"><b>Fråga</b>${q}<b>Bra svar</b>${a}</div>`).join("") +
+      `</div><p class="note">${LEVEL === 1 ? "Exemplen är skrivna av människor." : "Exemplen skrivs av människor. Träningen är samma nästa-token-träning som förut."}</p>`;
+    else if (kind === "answers") P.innerHTML = `<p>Nu har den lärt sig <b>formatet</b>: en fråga följs av ett svar. Svaret är rätt, men kort.</p>`;
+    else if (kind === "choose") P.innerHTML = `<div class="pairs"><div class="pair"><b>Svar A</b>Stockholm.</div><div class="pair win"><b>Svar B <span class="tag">✓ valt</span></b>${ANSWERS.rlhf}</div></div>` +
+      `<p class="note">Människor jämför många sådana par. ${LEVEL === 1 ? "" : "Jämförelserna blir träningsdata."}</p>`;
+    else if (kind === "learned") P.innerHTML = `<p>Modellen justeras så att svar som människor föredrar blir <b>troligare</b>${LEVEL >= 2 ? ` – se hur ”Huvudstaden” nu är troligast som första ${LEVEL === 1 ? "ord" : "token"}` : ""}.</p>`;
+    else if (kind === "safety") P.innerHTML = `<p>Människor föredrar svar som är <b>hjälpsamma och säkra</b>. Därför lär sig modellen också att säga nej till skadliga önskemål – och gärna föreslå något bättre.</p>`;
+    else if (kind === "mask") P.innerHTML = `<p class="label">Ett träningsexempel – förlust bara på svarets tokens (lila)</p><div class="toks">` +
+      SFT_TOKS.map(([t, p]) => `<span class="${p != null ? "ans" : ""}">${t.trim()}${p != null ? `<small>L ${num(-Math.log(p))}</small>` : ""}</span>`).join("") +
+      `</div><p class="calc">förlust = medel(−ln p) över svaret = (${SFT_L.map(x => num(x)).join(" + ")}) / ${SFT_L.length} = <b>${num(SFT_L.reduce((a, b) => a + b, 0) / SFT_L.length)}</b></p><p class="note">Frågan räknas inte – modellen ska lära sig svara, inte skriva frågor. Sannolikheterna (före SFT) är påhittade.</p>`;
+    else if (kind === "rm") P.innerHTML = `<div class="pairs"><div class="pair"><b>Svar A · r<sub>A</sub> = ${num(R_A, 1)}</b>Stockholm.</div><div class="pair win"><b>Svar B · r<sub>B</sub> = ${num(R_B, 1)} <span class="tag">✓ valt</span></b>${ANSWERS.rlhf}</div></div>` +
+      `<p class="calc">P(B bättre än A) = σ(r<sub>B</sub> − r<sub>A</sub>) = σ(${num(R_B - R_A, 1)}) = <b>${num(P_B)}</b> · förlust för belöningsmodellen −ln P = <b>${num(RM_LOSS)}</b></p>`;
+    else if (kind === "kl") P.innerHTML = `<p class="calc">mål = belöning − β · KL(modell ‖ utgångsläge)</p><p>Modellen flyttas mot svar med hög belöning (t.ex. med PPO). KL-kopplet straffar att den glider för långt från finjusteringen – annars kan den hitta konstiga svar som lurar belöningsmodellen.</p>`;
+    else if (kind === "result") P.innerHTML = `<div class="tiles"><div class="tile"><b>Hjälpsam</b><span>svarar på det som efterfrågas</span></div><div class="tile"><b>Ärlig</b><span>säger till när den inte vet – i bästa fall</span></div><div class="tile"><b>Säker</b><span>vägrar skadliga önskemål</span></div></div><p class="note">Träningen är inte perfekt: modeller kan fortfarande hitta på (hallucinera) eller hålla med för mycket.</p>`;
+    else if (kind === "dpo1") P.innerHTML = `<div class="pairs"><div class="pair"><b>Förlorare y<sub>f</sub></b>Stockholm.</div><div class="pair win"><b>Vinnare y<sub>v</sub> <span class="tag">✓</span></b>${ANSWERS.rlhf}</div></div>` +
+      `<p class="calc">L = −ln σ( β · [ (ln π(y<sub>v</sub>) − ln π<sub>ref</sub>(y<sub>v</sub>)) − (ln π(y<sub>f</sub>) − ln π<sub>ref</sub>(y<sub>f</sub>)) ] ), β = ${num(BETA, 1)}</p>`;
+    else if (kind === "dpo2") {
+      const b = dpoLoss(DPO.before), a = dpoLoss(DPO.after);
+      P.innerHTML = `<p class="calc">π<sub>ref</sub>: ln p(y<sub>v</sub>) = ${num(DPO.refV, 1)}, ln p(y<sub>f</sub>) = ${num(DPO.refF, 1)}<br>` +
+        `före: marginal ${num(b.m, 2)} → L = <b>${num(b.L, 3)}</b><br>` +
+        `efter: ln p(y<sub>v</sub>) = ${num(DPO.after.v, 1)}, ln p(y<sub>f</sub>) = ${num(DPO.after.f, 1)} → marginal ${num(a.m, 2)} → L = <b>${num(a.L, 3)}</b></p>` +
+        `<p class="note">Vinnaren har blivit troligare och förloraren mindre trolig, jämfört med utgångsläget – då sjunker förlusten. Log-sannolikheterna är påhittade, förlusten är uträknad.</p>`;
+    }
+    else if (kind === "rl1") {
+      const r = RL[0];
+      P.innerHTML = `<p class="label">Runda 1: ${RL_N} försök (dragna ur fördelningen, fast slumpfrö)</p><div class="samples">${r.picks.map(k => `<span>${RL_ANS[k]}</span>`).join("")}</div>` +
+        `<p class="note">Modellen svarar olika varje gång. I en riktig modell är varje försök en hel uträkning i text.</p>`;
+    }
+    else if (kind === "rl2") {
+      const r = RL[0];
+      P.innerHTML = `<p class="label">Kontroll: 17 · 24 = 408 – rätt ger belöning 1, fel ger 0</p><div class="samples">${r.picks.map(k => `<span class="${k === RL_OK ? "ok" : ""}">${RL_ANS[k]} ${k === RL_OK ? "✓" : "✗"}</span>`).join("")}</div>` +
+        `<p class="calc">medelbelöning = ${num(r.mean)} · fördel = belöning − medel (rätt: <b>+${num(1 - r.mean)}</b>, fel: <b>${num(-r.mean)}</b>)<br>logits ← logits + ${num(RL_LR, 1)} · medel(fördel · (y − p))</p>`;
+    }
+    else if (kind === "rl3") {
+      P.innerHTML = `<table class="rtab"><tr><th>runda</th><th>rätt av ${RL_N}</th><th>p(408) före</th><th>p(408) efter</th></tr>` +
+        RL.map((r, k) => `<tr><td>${k + 1}</td><td>${r.rew.reduce((a, b) => a + b, 0)}</td><td>${Math.round(r.p[RL_OK] * 100)} %</td><td class="g">${Math.round(r.pAfter[RL_OK] * 100)} %</td></tr>`).join("") +
+        `</table><p class="note">Så tränas dagens resonerande modeller – på uppgifter där svaret går att kontrollera, som matte och kod.</p>`;
+    }
+  }
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  const fresh = () => ({ i: 0 });
+  let S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const bk = $("bk");
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    S.i++;
+    if (S.i >= STEPS.length) S = fresh(); // börja om
+    render();
+    updateButtons();
+  }
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false); // backa = man vill förklara, så animationen pausas
+    render();
+    updateButtons();
+  }
+  function updateButtons() { bk.disabled = hist.length === 0; }
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
+  }
+  let started = false;
+  function setRunning(on) {
+    running = on;
+    const pp = $("pp");
+    if (on && !started) { started = true; pp.classList.remove("primary"); }
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+  function togglePlay() { setRunning(!running); }
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop();
+  }
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  $("nx").onclick = () => { step(); loop(); };
+  $("pp").onclick = togglePlay;
+  bk.onclick = back;
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = $("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
+  });
+
+  render();
+  updateButtons();
+</script>
+</body>
+</html>

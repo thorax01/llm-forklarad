@@ -346,3 +346,29 @@ vad, varför, vilken fil.
 - **Exemplet i steg 5 (8 miljarder parametrar, 15 biljoner tokens) är
   illustrativt** och jämförs med 20 tokens per parameter vid samma budget.
   (`07-fortraning.html`)
+
+## Animation 8 – Efterträning
+
+- **Svaren och sannolikheterna för första ordet är illustrativa.** Den
+  förtränade modellen svarar med fler frågor, efter finjustering kommer det
+  korta svaret "Stockholm.", och efter återkopplingen ett helt svar. De tre
+  fördelningarna räknas med softmax från påhittade logits (med övriga
+  tokens). (`08-eftertraning.html`)
+- **Jämförelsen gäller ett kort och ett helt svar** ("Stockholm." mot
+  "Huvudstaden i Sverige är Stockholm. Det är också landets största stad."),
+  så att återkopplingen ändrar något efter finjusteringen. Belöningspoängen
+  (0,4 och 1,9) är påhittade; σ(r_B − r_A) och förlusten räknas.
+  (`08-eftertraning.html`)
+- **Säkerhetssteget på nivå 2 visar inga skadliga råd.** Före-kolumnen
+  beskriver bara att modellen fortsätter texten. (`08-eftertraning.html`)
+- **SFT-masken (nivå 3)** visar förlust bara på svarets tokens, med
+  påhittade sannolikheter före SFT. Förlusten räknas. (`08-eftertraning.html`)
+- **DPO (nivå 4)** använder handvalda log-sannolikheter och β = 0,1.
+  Förlusten räknas före (0,693) och efter (0,594). (`08-eftertraning.html`)
+- **Förstärkningen med facit (nivå 4) körs i koden:** fyra möjliga svar,
+  8 försök per runda (mulberry32, frö 5), belöning 1/0, fördel = belöning −
+  gruppens medel, och logits += 2,0 · medel(fördel · (y − p)). Tre rundor
+  ger 2, 3 och 4 rätt, och p(408) går 26 → 37 → 53 → 69 %. Här är det rätta
+  svaret grönt, inte det troligaste. (`08-eftertraning.html`)
+- **Nivå 3, steg 5, nämner att modeller fortfarande kan hallucinera**, som
+  en kort ärlig reservation. (`08-eftertraning.html`)
