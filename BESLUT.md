@@ -90,3 +90,29 @@ vad, varför, vilken fil.
 - **Rubriker per nivå:** "Hur text blir tal" (1), "Tokenisering" (2),
   "Tokenisering med BPE" (3), eftersom SPEC inte anger rubriker och ordet
   "token" inte ska användas på nivå 1. (`02-tokenisering.html`)
+
+## Animation 3 – Embeddings
+
+- **Origo ligger nere till vänster, och grupperna ligger i olika riktningar
+  från origo.** Cosinuslikhet mäter vinkel från origo, så koordinaterna är
+  valda så att samma grupp har nästan samma riktning (katt–kattunge 98 %) och
+  olika grupper olika riktning (katt–buss 33 %). Då stämmer "kort avstånd =
+  hög likhet" både för ögat och för den uträknade siffran. Det lämnar lite
+  tom yta nere till vänster. (`03-embeddings.html`)
+- **Procenten och cosinusvärdena räknas i koden från 2D-koordinaterna.**
+  Talen i vektorn för "katt" och i tabellen är påhittade (SPEC:s exempel), och
+  talarmanualen säger det. (`03-embeddings.html`)
+- **Fem färger:** fyra dämpade gruppfärger (tillåtet enligt CLAUDE.md, max
+  fyra extra), plus grått för "fil". (`03-embeddings.html`)
+- **Nivå 1 steg 4 drar en grön linje mellan valp och hund**, som visar att de
+  hör ihop. (`03-embeddings.html`)
+- **Nivå 3 följer SPEC:s egen steglista och visar inte valp.** Vektorn som
+  talrad syns i tabellen, och likheten med formel och pilar från origo.
+  Steg 5 är två steg (en mening var), så att publiken hinner se att "fil"
+  flyttas åt två olika håll. Övriga ord tonas ner när "fil" visas.
+  (`03-embeddings.html`)
+- **Tabellen på nivå 3 använder ordet "katt" med ett eget påhittat ID
+  (9218)**, så att det stämmer med ordet på kartan. "på" har samma ID som i
+  animation 1 och 2. (`03-embeddings.html`)
+- **Grupperna tonas in en i taget i steg 1**, både när sidan öppnas och när
+  animationen börjar om. (`03-embeddings.html`)

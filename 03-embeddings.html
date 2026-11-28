@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 3. Embeddings</title>
+<!--
+  Animation 3: Embeddings
+  Innehållet för alla tre nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
+-->
+<style>
+  :root {
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
+    /* Dämpade gruppfärger (SPEC: fyra grupper) */
+    --g-djur: #b0693a; --g-mat: #6c8a2b; --g-fordon: #3b76a6; --g-mobler: #9b5878;
+  }
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .75rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+
+  /* ---- Embeddings ---- */
+  #stage { display: flex; gap: 1.5rem; align-items: flex-start; }
+  #mapWrap { flex: 1; min-width: 0; }
+  #map { display: block; width: 100%; height: auto; max-height: 56vh; }
+  #panel { width: 17rem; flex: none; display: none; font-size: .95rem; }
+  .n2 #panel, .n3 #panel { display: block; }
+  .n1 #map { max-height: 58vh; }
+
+  .pt { transition: opacity .6s, transform 1.2s ease-in-out; }
+  .pt circle { stroke: #fff; stroke-width: 2; transition: r .4s; }
+  .pt text { font-size: 22px; fill: var(--text); transition: font-weight .3s; }
+  .pt.off { opacity: 0; }
+  .pt.hl text { font-weight: 700; }
+  .pt.hl circle { r: 10; }
+  .pt.dim { opacity: .35; }
+  .ring { fill-opacity: .08; stroke-opacity: .5; stroke-width: 1.5; transition: opacity .6s; }
+  .ring-label { font-size: 18px; font-weight: 600; transition: opacity .6s; }
+  .off2 { opacity: 0; }
+  .link { stroke-width: 2.5; transition: opacity .6s; }
+  .link-label { font-size: 19px; font-weight: 600; transition: opacity .6s; paint-order: stroke; stroke: #fff; stroke-width: 5px; }
+  .axis { stroke: var(--gray-line); stroke-width: 1; opacity: .6; }
+  .axis-label { font-size: 16px; fill: var(--text-3); }
+  .vecline { stroke-width: 2.5; transition: opacity .6s; }
+  #fil { transition: transform 1.2s ease-in-out, opacity .6s; }
+  #fil circle { fill: var(--gray-line); stroke: #fff; stroke-width: 2; }
+  #fil text { font-size: 21px; font-weight: 700; fill: var(--text); }
+
+  .box { background: var(--neutral); border-radius: var(--radius); padding: .6rem .8rem; margin-bottom: .7rem; transition: opacity .5s; }
+  .box.hidden { opacity: 0; }
+  .box.gone { display: none; }
+  .box b { font-weight: 600; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+  .vecnums { font-family: ui-monospace, Consolas, monospace; font-size: .95rem; color: var(--purple); word-spacing: .2rem; }
+  .tbl { width: 100%; border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size: .78rem; }
+  .tbl td { padding: .1rem .25rem; white-space: nowrap; }
+  .tbl tr.hl td { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .tbl td.v { color: var(--purple); }
+  .tbl tr.hl td.v { color: var(--accent-text); }
+  .formula { font-size: 1.05rem; margin: 0 0 .3rem; }
+  .res { margin: .25rem 0 .4rem; }
+  .res .mono { display: block; }
+  .res b { font-variant-numeric: tabular-nums; }
+  .ctx { font-size: 1.1rem; margin: .1rem 0; padding: .15rem .4rem; border-radius: .3rem; transition: background .4s, color .4s; color: var(--text-3); }
+  .ctx.on { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .small { font-size: .85rem; color: var(--text-2); margin: .4rem 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+
+    <div id="stage">
+      <div id="mapWrap">
+        <svg id="map" viewBox="0 0 1000 480" role="img" aria-label="Karta där ord är punkter och liknande ord ligger nära varandra"></svg>
+      </div>
+      <div id="panel">
+        <div class="box hidden" id="tableBox">
+          <p class="label">Embedding-tabell (token-ID → rad → vektor)</p>
+          <table class="tbl" id="tbl"></table>
+        </div>
+        <div class="box hidden" id="vecBox">
+          <p class="label" id="vecLabel"></p>
+          <div class="vecnums" id="vecNums"></div>
+        </div>
+        <div class="box hidden" id="cosBox">
+          <p class="label">Cosinuslikhet</p>
+          <p class="formula">cos θ = (a·b) / (|a| |b|)</p>
+          <div id="cosRes"></div>
+        </div>
+        <div class="box hidden" id="ctxBox">
+          <p class="label">Samma ord, olika sammanhang</p>
+          <p class="ctx" id="ctx1">Jag åt <b>fil</b> till frukost</p>
+          <p class="ctx" id="ctx2">Bilen bytte <b>fil</b></p>
+          <p class="small" id="ctxNote"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p id="manualText"></p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
+</main>
+
+<script>
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+  document.body.classList.add("n" + LEVEL);
+
+  // ---------- Data: handplockade 2D-koordinater (origo nere till vänster) ----------
+  const GROUPS = [
+    { key: "djur", name: "Djur", color: "var(--g-djur)",
+      words: [["katt", 1.2, 6.0], ["kattunge", 2.0, 5.1], ["hund", 2.4, 7.0], ["häst", 3.8, 7.7]] },
+    { key: "mobler", name: "Möbler", color: "var(--g-mobler)",
+      words: [["matta", 5.6, 8.3], ["soffa", 6.8, 9.0], ["stol", 6.2, 7.3], ["bord", 7.7, 7.9]] },
+    { key: "mat", name: "Mat", color: "var(--g-mat)",
+      words: [["smörgås", 9.4, 6.3], ["ost", 11.2, 7.0], ["mjölk", 10.0, 5.3], ["äpple", 11.8, 5.9]] },
+    { key: "fordon", name: "Fordon", color: "var(--g-fordon)",
+      words: [["bil", 8.6, 2.2], ["buss", 10.8, 1.5], ["cykel", 9.4, 0.9], ["tåg", 11.9, 2.6]] }
+  ];
+  const VALP = ["valp", 3.0, 6.1];               // nytt ord, landar vid hund
+  const FIL = { start: [10.5, 3.9], mat: [11.3, 4.8], fordon: [10.3, 2.4] };
+  // Illustrativ 8-talsvektor för "katt" (SPEC), och några rader i tabellen
+  const KATT_VEC = [0.21, -0.53, 0.88, 0.07, -0.34, 0.61, -0.12, 0.45];
+  const TABLE = [[4771, "på", [0.02, 0.15, -0.31, 0.44, 0.09, -0.27, 0.36, -0.05]],
+                 [9218, "katt", KATT_VEC],
+                 [58002, "buss", [-0.47, 0.12, -0.08, 0.66, 0.31, -0.22, -0.59, 0.14]]];
+
+  const PX = x => 40 + x * 70, PY = y => 462 - y * 44; // data → SVG
+  const num = (x, d = 2) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+  const all = GROUPS.flatMap(g => g.words.map(w => ({ w: w[0], x: w[1], y: w[2], g })));
+  const find = w => w === "valp" ? { w, x: VALP[1], y: VALP[2], g: GROUPS[0] } : all.find(p => p.w === w);
+  // Cosinuslikhet räknad från koordinaterna (vektorer från origo)
+  function cos(a, b) {
+    const dot = a.x * b.x + a.y * b.y;
+    return { dot, na: Math.hypot(a.x, a.y), nb: Math.hypot(b.x, b.y), c: dot / (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y)) };
+  }
+
+  // ---------- Innehåll per nivå ----------
+  // Vy: shown (antal grupper som syns), rings, valp, hl (markerade ord), vec, links,
+  //     table, axes, arrows, fil ("start"/"mat"/"fordon"), ctx (1/2)
+  const CONTENT = {
+    1: {
+      title: "Ord som platser på en karta",
+      lead: "Ord som betyder liknande saker hamnar nära varandra.",
+      steps: [
+        [1, "Varje ord får en plats på en karta", { stagger: true }],
+        [2, "Ord som betyder liknande saker hamnar nära varandra", { rings: true }],
+        [3, "Ett nytt ord: valp", { rings: true, valp: true, hl: ["valp"] }],
+        [4, "Så vet modellen att valp och hund hör ihop – utan att någon har sagt det", { rings: true, valp: true, hl: ["valp", "hund"], pair: true }]
+      ],
+      manual: "Modellen gör om varje ord till en plats, och under träningen har ord som används på liknande sätt hamnat nära varandra. Det är så den ”förstår” att hund och valp är besläktade. Förenkling att nämna: kartan har egentligen tusentals riktningar, inte två."
+    },
+    2: {
+      title: "Embeddings",
+      lead: "Varje ord blir en vektor, och liknande ord får liknande vektorer.",
+      steps: [
+        [1, "Varje ord får en plats på en karta", { stagger: true }],
+        [2, "Ord som betyder liknande saker hamnar nära varandra", { rings: true }],
+        [3, "Egentligen är varje ord en lång lista med tal – en vektor", { rings: true, hl: ["katt"], vec: true }],
+        [4, "Kort avstånd = hög likhet", { rings: true, hl: ["katt", "kattunge", "buss"], vec: true, links: true }],
+        [5, "Nytt ord: valp – landar bland djuren", { rings: true, valp: true, hl: ["valp"], vec: true, links: true }]
+      ],
+      manual: "En embedding är en lista med tal som beskriver ett ords betydelse. Modellen lär sig själv vad talen ska vara, och liknande ord får liknande listor. Likheten i procent är cosinuslikhet, uträknad från punkterna på kartan. Förenkling att nämna: vi visar två dimensioner av flera tusen, så avstånden på kartan är ungefärliga, och talen i listan är påhittade."
+    },
+    3: {
+      title: "Embeddings",
+      lead: "Token-ID:n slår upp vektorer i ett rum där riktning betyder något.",
+      steps: [
+        [1, "Token-ID slår upp en rad i embedding-tabellen", { table: true, hl: ["katt"] }],
+        [2, "Vektorerna bildar ett rum (här projicerat till 2D)", { table: true, rings: true, axes: true }],
+        [3, "Likhet mäts med cosinuslikhet", { rings: true, axes: true, arrows: true, hl: ["katt", "kattunge", "buss"], cosBox: true }],
+        [4, "Startvektorn för ”fil” är tvetydig", { rings: true, axes: true, fil: "start", ctxBox: true }],
+        [5, "Sammanhanget flyttar vektorn – kontextuella embeddings (1 av 2)", { rings: true, axes: true, fil: "mat", ctxBox: true, ctx: 1 }],
+        [5, "Sammanhanget flyttar vektorn – kontextuella embeddings (2 av 2)", { rings: true, axes: true, fil: "fordon", ctxBox: true, ctx: 2 }]
+      ],
+      manual: "Startvektorerna kommer från en inlärd tabell, och i modellens rum motsvarar riktningar betydelseskillnader – därför mäts likhet med vinkeln (cosinus), uträknad här från punkternas koordinater. Genom lagren blandas information från omgivande tokens in, så samma ord får olika vektorer i olika sammanhang (koppla till animation 4). Förenkling att nämna: 2D-projektionen, positionerna och talen i tabellen är handgjorda för pedagogikens skull."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  const STEPS = C.steps;
+  const $ = id => document.getElementById(id);
+  $("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  $("back").href = HOME;
+  $("title").textContent = C.title;
+  $("lead").textContent = C.lead;
+  $("manualText").textContent = C.manual;
+
+  const AUTO_DELAY = 3000;
+  let speed = 1;
+
+  // ---------- Bygg kartan ----------
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = $("map");
+  function el(tag, attrs, parent = svg) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e);
+    return e;
+  }
+  // axlar (nivå 3)
+  const axes = el("g", { class: "off2", style: "transition: opacity .6s" });
+  el("line", { class: "axis", x1: PX(0), y1: PY(0), x2: PX(13.4), y2: PY(0) }, axes);
+  el("line", { class: "axis", x1: PX(0), y1: PY(0), x2: PX(0), y2: PY(10.1) }, axes);
+  el("text", { class: "axis-label", x: PX(13.4), y: PY(0) - 6, "text-anchor": "end" }, axes).textContent = "riktning 1";
+  el("text", { class: "axis-label", x: PX(0) + 6, y: PY(10.1) + 12 }, axes).textContent = "riktning 2";
+  el("text", { class: "axis-label", x: PX(0) - 6, y: PY(0) + 18, "text-anchor": "middle" }, axes).textContent = "0";
+
+  // ringar runt grupperna
+  const rings = GROUPS.map(g => {
+    const xs = g.words.map(w => PX(w[1])), ys = g.words.map(w => PY(w[2]));
+    if (g.key === "djur") { xs.push(PX(VALP[1])); ys.push(PY(VALP[2])); }
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2 + 22, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const rx = (Math.max(...xs) - Math.min(...xs)) / 2 + 75, ry = (Math.max(...ys) - Math.min(...ys)) / 2 + 30;
+    const gr = el("g", { class: "off2" });
+    el("ellipse", { class: "ring", cx, cy, rx, ry, fill: g.color, stroke: g.color }, gr);
+    el("text", { class: "ring-label", x: cx, y: cy - ry - 6, "text-anchor": "middle", fill: g.color }, gr).textContent = g.name;
+    return gr;
+  });
+  // länkar och pilar
+  const linkG = el("g", {});
+  const arrowG = el("g", {});
+  el("defs", {}).innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a4bd8"/></marker>`;
+
+  // punkter
+  const ptEls = {};
+  function addPoint(w, x, y, g) {
+    const gr = el("g", { class: "pt" });
+    el("circle", { cx: PX(x), cy: PY(y), r: 7, fill: g.color }, gr);
+    el("text", { x: PX(x) + 12, y: PY(y) + 7 }, gr).textContent = w;
+    ptEls[w] = gr;
+    return gr;
+  }
+  GROUPS.forEach((g, gi) => g.words.forEach(w => { addPoint(w[0], w[1], w[2], g).dataset.group = gi; }));
+  addPoint(VALP[0], VALP[1], VALP[2], GROUPS[0]);
+  // fil (nivå 3)
+  const fil = el("g", { id: "fil", class: "off2" });
+  el("circle", { cx: PX(FIL.start[0]), cy: PY(FIL.start[1]), r: 9 }, fil);
+  el("text", { x: PX(FIL.start[0]) + 13, y: PY(FIL.start[1]) + 7 }, fil).textContent = "fil";
+
+  function line(parent, a, b, color, cls, label) {
+    el("line", { class: cls, x1: PX(a.x), y1: PY(a.y), x2: PX(b.x), y2: PY(b.y), stroke: color }, parent);
+    if (label) { // under ordets etikett
+      const t = el("text", { class: "link-label", x: PX(b.x) + 12, y: PY(b.y) + 28, fill: color }, parent);
+      t.textContent = label;
+    }
+  }
+
+  // ---------- Panel ----------
+  $("vecLabel").textContent = "katt =";
+  $("vecNums").textContent = "[" + KATT_VEC.map(v => num(v)).join("  ") + "  … ]";
+  $("tbl").innerHTML = `<tr><td colspan="3" style="color:var(--text-3)">⋮</td></tr>` + TABLE.map(r =>
+    `<tr class="${r[1] === "katt" ? "hl" : ""}"><td>${r[0]}</td><td>${r[1]}</td><td class="v">[${r[2].slice(0, 3).map(v => num(v)).join(" ")} …]</td></tr><tr><td colspan="3" style="color:var(--text-3)">⋮</td></tr>`).join("");
+
+  // ---------- Ritning ----------
+  function render() {
+    const [n, text, v] = STEPS[S.i];
+    $("ph").textContent = n + ". " + text;
+    const sp = speed;
+
+    // punkter: grupper tonas in en i taget i första steget (även när animationen börjar om)
+    if (v.stagger) {
+      Object.entries(ptEls).forEach(([w, g]) => { if (w !== "valp") { g.style.transition = "none"; g.classList.add("off"); } });
+      void svg.getBoundingClientRect(); // tvinga omritning så att övergången syns
+      Object.entries(ptEls).forEach(([w, g]) => { g.style.transition = ""; if (w !== "valp") g.classList.remove("off"); });
+    }
+    Object.entries(ptEls).forEach(([w, g]) => {
+      const isValp = w === "valp";
+      const gi = isValp ? 0 : +g.dataset.group;
+      g.style.transitionDelay = v.stagger && !isValp ? (gi * 0.7 * sp) + "s" : "0s";
+      g.style.transitionDuration = (0.6 * sp) + "s, " + (1.2 * sp) + "s";
+      g.classList.toggle("off", isValp && !v.valp);
+      if (isValp) g.style.transform = v.valp ? "translate(0px, 0px)" : "translate(520px, -260px)";
+      g.classList.toggle("hl", !!(v.hl && v.hl.includes(w)));
+      g.classList.toggle("dim", !!v.fil && !isValp);
+    });
+    ptEls.valp.style.display = LEVEL === 3 ? "none" : "";
+    rings.forEach(r => r.classList.toggle("off2", !v.rings));
+    axes.classList.toggle("off2", !v.axes);
+
+    // länkar (nivå 1 steg 4, nivå 2)
+    linkG.innerHTML = "";
+    if (v.pair) line(linkG, find("valp"), find("hund"), "var(--green)", "link");
+    if (v.links) {
+      const k = find("katt");
+      [["kattunge", "var(--green)"], ["buss", "var(--gray-line)"]].forEach(([w, col]) => {
+        const c = cos(k, find(w));
+        line(linkG, k, find(w), col, "link", `${Math.round(c.c * 100)} % lika`);
+      });
+    }
+    // pilar från origo (nivå 3)
+    arrowG.innerHTML = "";
+    if (v.arrows) ["katt", "kattunge", "buss"].forEach(w => {
+      const p = find(w);
+      el("line", { class: "vecline", x1: PX(0), y1: PY(0), x2: PX(p.x) - (PX(p.x) - PX(0)) * 0.025, y2: PY(p.y) - (PY(p.y) - PY(0)) * 0.025,
+        stroke: "#5a4bd8", "marker-end": "url(#ah)" }, arrowG);
+    });
+
+    // fil
+    fil.classList.toggle("off2", !v.fil);
+    const target = FIL[v.fil || "start"];
+    fil.style.transitionDuration = (1.2 * sp) + "s, .6s";
+    fil.style.transform = `translate(${PX(target[0]) - PX(FIL.start[0])}px, ${PY(target[1]) - PY(FIL.start[1])}px)`;
+
+    // panel
+    $("tableBox").classList.toggle("hidden", !v.table);
+    $("vecBox").classList.toggle("gone", LEVEL !== 2);
+    $("vecBox").classList.toggle("hidden", !v.vec);
+    $("cosBox").classList.toggle("gone", !v.cosBox);
+    $("ctxBox").classList.toggle("gone", !v.ctxBox);
+    $("tableBox").classList.toggle("gone", LEVEL !== 3 || !!v.cosBox || !!v.ctxBox);
+    if (v.cosBox) {
+      $("cosBox").classList.remove("hidden");
+      const k = find("katt");
+      $("cosRes").innerHTML = ["kattunge", "buss"].map(w => {
+        const c = cos(k, find(w));
+        return `<div class="res"><span>katt · ${w}</span><span class="mono">${num(c.dot, 1)} / (${num(c.na, 1)} · ${num(c.nb, 1)}) = <b>${num(c.c)}</b></span></div>`;
+      }).join("") + `<p class="small">Värdena är uträknade från punkternas koordinater (2D). 1 = samma riktning, 0 = vinkelräta.</p>`;
+    }
+    if (v.ctxBox) {
+      $("ctxBox").classList.remove("hidden");
+      $("ctx1").classList.toggle("on", v.ctx === 1);
+      $("ctx2").classList.toggle("on", v.ctx === 2);
+      $("ctxNote").textContent = v.ctx ? "Efter transformerlagren beror vektorn på sammanhanget." :
+        "Från tabellen får ”fil” samma startvektor oavsett mening – mitt emellan mat och fordon.";
+    }
+  }
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  const fresh = () => ({ i: 0 });
+  let S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const bk = $("bk");
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    S.i++;
+    if (S.i >= STEPS.length) S = fresh(); // börja om
+    render();
+    updateButtons();
+  }
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false);
+    render();
+    updateButtons();
+  }
+  function updateButtons() { bk.disabled = hist.length === 0; }
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
+  }
+  let started = false;
+  function setRunning(on) {
+    running = on;
+    const pp = $("pp");
+    if (on && !started) { started = true; pp.classList.remove("primary"); }
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+  function togglePlay() { setRunning(!running); }
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop();
+  }
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  $("nx").onclick = () => { step(); loop(); };
+  $("pp").onclick = togglePlay;
+  bk.onclick = back;
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = $("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
+  });
+
+  render();
+  updateButtons();
+</script>
+</body>
+</html>
