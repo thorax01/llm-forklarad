@@ -135,6 +135,36 @@
   .vec { display: flex; gap: .12rem; }
   .vec i { display: block; width: .55rem; height: .7rem; border-radius: .1rem; background: var(--purple); }
   .small { font-size: .85rem; color: var(--text-3); margin: .3rem 0 0; }
+  /* Nivå 4: BPE lärs från träningstext */
+  #l4 { display: none; }
+  .n4 #l4 { display: block; }
+  .n4 #stage { display: none; }
+  .l4cols { display: grid; grid-template-columns: 1fr 15rem 15rem; gap: 1.5rem; align-items: start; }
+  .wrow { display: flex; align-items: center; gap: .5rem; margin: 0 0 .45rem; }
+  .wrow .syms { display: flex; flex-wrap: wrap; gap: .2rem; font-family: ui-monospace, Consolas, monospace; font-size: 1.15rem; }
+  .wrow .syms span { background: var(--neutral); border-radius: .25rem; padding: 0 .3rem; transition: background .4s; }
+  .wrow .syms span.long { background: #dcd7f5; }
+  .wrow .syms span.new { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .wrow .cnt { font-size: .9rem; color: var(--text-3); width: 2.2rem; }
+  .ptab { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .ptab td { padding: .12rem .35rem; }
+  .ptab td.pr { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .ptab td.n { text-align: right; font-variant-numeric: tabular-nums; width: 2rem; }
+  .ptab td.b { width: 6rem; }
+  .ptab .bar { display: block; height: .75rem; background: var(--purple-light); border-radius: .15rem; }
+  .ptab tr.best td { color: var(--accent-text); font-weight: 600; }
+  .ptab tr.best .bar { background: var(--purple); }
+  .mlist { font-family: ui-monospace, Consolas, monospace; font-size: .95rem; margin: 0; padding: 0; list-style: none; }
+  .mlist li { padding: .05rem .4rem; border-radius: .25rem; color: var(--text-2); }
+  .mlist li.cur { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .l4bottom { margin-top: .9rem; min-height: 4.5rem; }
+  .vocab { display: flex; flex-wrap: wrap; gap: .25rem; font-family: ui-monospace, Consolas, monospace; font-size: 1rem; }
+  .vocab span { background: var(--neutral); border-radius: .25rem; padding: 0 .35rem; }
+  .vocab span.learned { background: #dcd7f5; font-weight: 600; }
+  .test { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; font-size: 1.1rem; }
+  .test .syms { display: flex; gap: .3rem; font-family: ui-monospace, Consolas, monospace; font-size: 1.6rem; }
+  .test .syms span { background: var(--accent-bg); color: var(--accent-text); border-radius: .3rem; padding: 0 .45rem; font-weight: 600; }
+  .muted { color: var(--text-3); font-size: .9rem; }
   #arrow { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 </style>
 </head>
@@ -161,6 +191,14 @@
     </div>
     <p id="ph"></p>
 
+    <div id="l4">
+      <div class="l4cols">
+        <div><p class="label">Träningstext: ord, uppdelade i symboler (× antal)</p><div id="l4words"></div></div>
+        <div><p class="label" id="l4tabLabel">Vanligaste paren</p><table class="ptab" id="l4tab"></table></div>
+        <div><p class="label">Inlärda sammanslagningar</p><ol class="mlist" id="l4merges"></ol></div>
+      </div>
+      <div class="l4bottom" id="l4bottom"></div>
+    </div>
     <div id="stage">
       <div id="left">
         <div class="row sent" id="sv"></div>
@@ -295,10 +333,64 @@
           [5, "ID:t pekar ut en rad i embedding-tabellen", { split: 2, bpe: MERGES.length, ids: true, sees: true, table: true }]
         ]),
       manual: "BPE lär sig en vokabulär genom att upprepade gånger slå ihop de vanligaste teckenparen i träningsdatan. Vid användning tillämpas samma sammanslagningar, och varje token blir ett index – ett radnummer i embedding-tabellen. Förenkling att nämna: sammanslagningarna och ID:n är handplockade för exemplet, inte från en riktig tokenizer, och ordningen är vald så att ordet går ihop snyggt."
+    },
+    4: {
+      title: "BPE lärs från text",
+      lead: "Räkna teckenpar i träningstexten, slå ihop det vanligaste – om och om igen.",
+      seesLabel: "",
+      steps: [],
+      manual: "BPE lär sig vokabulären genom att räkna teckenpar i träningsdatan och slå ihop det vanligaste, om och om igen – här görs det på riktigt i koden. Vanliga delord blir egna tokens, och nya ord kan alltid delas upp i kända bitar: ”vardagsrum” finns inte i texten men blir vardag + s + rum. Förenkling att nämna: en riktig tokenizer tränas på miljarder ord, arbetar på bytes och gör tiotusentals sammanslagningar."
     }
   };
   const C = CONTENT[LEVEL];
-  const STEPS = C.steps;
+
+  // ---------- Nivå 4: riktig BPE-träning på en liten ordlista ----------
+  const CORPUS = [["rum", 5], ["rummet", 5], ["vardag", 4], ["vardags", 2], ["vardagsrummet", 3], ["sovrummet", 2]];
+  const N_MERGES = 10;
+  const TEST_WORD = "vardagsrum"; // finns inte i träningstexten
+  const cmp = (x, y) => x < y ? -1 : x > y ? 1 : 0;
+  // Räkna alla intilliggande par, viktat med ordets antal. Vid lika: först i alfabetet.
+  function pairCounts(words) {
+    const m = new Map();
+    for (const [sy, c] of words)
+      for (let i = 0; i < sy.length - 1; i++) {
+        const k = sy[i] + "\u0000" + sy[i + 1];
+        m.set(k, (m.get(k) || 0) + c);
+      }
+    return [...m].map(([k, n]) => [...k.split("\u0000"), n])
+      .sort((x, y) => y[2] - x[2] || cmp(x[0], y[0]) || cmp(x[1], y[1]));
+  }
+  function mergeSyms(sy, a, b) {
+    const out = [];
+    for (let i = 0; i < sy.length; i++) {
+      if (i < sy.length - 1 && sy[i] === a && sy[i + 1] === b) { out.push(a + b); i++; }
+      else out.push(sy[i]);
+    }
+    return out;
+  }
+  const STEPS4 = [{ n: 1, kind: "chars", text: "Träningstexten delas i tecken" },
+                  { n: 2, kind: "count", text: "Räkna hur ofta varje par förekommer" }]
+    .concat(Array.from({ length: N_MERGES }, (_, k) => ({ n: 3, kind: "merge", text: `Slå ihop det vanligaste paret (${k + 1} av ${N_MERGES})` })))
+    .concat([{ n: 4, kind: "vocab", text: "Vokabulären är klar: tecken + inlärda delord" },
+             { n: 5, kind: "apply", text: "Ett nytt ord delas upp med samma regler" }]);
+  function fresh4() { return { i: 0, words: CORPUS.map(([w, c]) => [w.split(""), c]), merges: [], counts: [], last: null }; }
+  function advance4(st) {
+    st.i++;
+    if (st.i >= STEPS4.length) return fresh4(); // börja om
+    const k = STEPS4[st.i].kind;
+    st.last = null;
+    if (k === "count") st.counts = pairCounts(st.words).slice(0, 7);
+    if (k === "merge") {
+      const all = pairCounts(st.words);
+      st.counts = all.slice(0, 7);            // räkningen som ledde till sammanslagningen
+      const [a, b, n] = all[0];
+      st.merges.push([a, b, n]);
+      st.words = st.words.map(([sy, c]) => [mergeSyms(sy, a, b), c]);
+      st.last = a + b;
+    }
+    return st;
+  }
+  const STEPS = LEVEL === 4 ? STEPS4 : C.steps;
 
   document.getElementById("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
   document.getElementById("back").href = HOME;
@@ -349,7 +441,41 @@
     }).join("");
   }
 
+  function render4() {
+    const sp = STEPS4[S.i];
+    $("ph").textContent = sp.n + ". " + sp.text;
+    $("l4words").innerHTML = S.words.map(([sy, c]) => `<div class="wrow"><span class="cnt">×${c}</span><span class="syms">` +
+      sy.map(x => `<span class="${x === S.last ? "new" : (x.length > 1 ? "long" : "")}">${esc(x)}</span>`).join("") + "</span></div>").join("");
+    const showTab = sp.kind === "count" || sp.kind === "merge";
+    $("l4tabLabel").textContent = showTab ? "Vanligaste paren just nu (räknat)" : "Vanligaste paren";
+    const max = S.counts.length ? S.counts[0][2] : 1;
+    $("l4tab").innerHTML = showTab ? S.counts.map(([a, b, n], k) =>
+      `<tr class="${sp.kind === "merge" && k === 0 ? "best" : ""}"><td class="pr">${esc(a)} + ${esc(b)}</td><td class="n">${n}</td>` +
+      `<td class="b"><span class="bar" style="width:${n / max * 100}%"></span></td></tr>`).join("") : "";
+    $("l4merges").innerHTML = S.merges.map(([a, b, n], k) =>
+      `<li class="${sp.kind === "merge" && k === S.merges.length - 1 ? "cur" : ""}">${k + 1}. ${esc(a)} + ${esc(b)} → ${esc(a + b)}</li>`).join("");
+    const bottom = $("l4bottom");
+    if (sp.kind === "chars") bottom.innerHTML = `<p class="muted">Varje ord börjar som enskilda tecken. Antalet säger hur ofta ordet förekommer i träningstexten.</p>`;
+    else if (sp.kind === "count") bottom.innerHTML = `<p class="muted">Ett par räknas en gång för varje ord det finns i, gånger ordets antal. Till exempel r + u: ${
+      CORPUS.filter(([w]) => w.includes("ru")).map(([w, c]) => c).join(" + ")} = ${S.counts.find(x => x[0] === "r" && x[1] === "u")?.[2] ?? 0}.</p>`;
+    else if (sp.kind === "merge") bottom.innerHTML = `<p class="muted">Det vanligaste paret blir en ny symbol överallt där det förekommer. Sedan räknas paren om.` +
+      (S.counts.length > 1 && S.counts[0][2] === S.counts[1][2] ? " Flera par har lika många – då väljs det som kommer först i alfabetet." : "") + `</p>`;
+    else if (sp.kind === "vocab") {
+      const chars = [...new Set(CORPUS.flatMap(([w]) => w.split("")))].sort(cmp);
+      const learned = S.merges.map(([a, b]) => a + b);
+      bottom.innerHTML = `<p class="label">Vokabulär: ${chars.length} tecken + ${learned.length} delord = ${chars.length + learned.length} tokens</p>` +
+        `<div class="vocab">${chars.map(c => `<span>${esc(c)}</span>`).join("")}${learned.map(t => `<span class="learned">${esc(t)}</span>`).join("")}</div>`;
+    } else {
+      let sy = TEST_WORD.split("");
+      const used = [];
+      S.merges.forEach(([a, b]) => { const nx = mergeSyms(sy, a, b); if (nx.length < sy.length) used.push(a + b); sy = nx; });
+      bottom.innerHTML = `<div class="test"><span>”${TEST_WORD}” (finns inte i träningstexten) →</span><span class="syms">${sy.map(x => `<span>${esc(x)}</span>`).join("")}</span></div>` +
+        `<p class="muted">Sammanslagningarna tillämpas i samma ordning. De som användes: ${used.join(", ")}.</p>`;
+    }
+  }
+
   function render() {
+    if (LEVEL === 4) return render4();
     const [n, text, v] = STEPS[S.i];
     $("ph").textContent = n + ". " + text;
     drawSentence(v);
@@ -427,7 +553,7 @@
   addEventListener("resize", () => { if (cycleTimer) showArrow(); });
 
   // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
-  const fresh = () => ({ i: 0 });
+  const fresh = () => LEVEL === 4 ? fresh4() : ({ i: 0 });
   let S = fresh();
   let running = false, timer = null;
   const hist = [];
@@ -436,8 +562,11 @@
   function step() {
     hist.push(JSON.parse(JSON.stringify(S)));
     if (hist.length > 5000) hist.shift();
-    S.i++;
-    if (S.i >= STEPS.length) S = fresh(); // börja om
+    if (LEVEL === 4) S = advance4(S);
+    else {
+      S.i++;
+      if (S.i >= STEPS.length) S = fresh(); // börja om
+    }
     render();
     updateButtons();
   }

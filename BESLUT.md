@@ -242,3 +242,20 @@ vad, varför, vilken fil.
   nästa runda, så att det syns att dess K och V inte finns i cachen än.
   (`01-nasta-token.html`)
 - **Nätet är lägre på nivå 4** så att allt ryms. (`01-nasta-token.html`)
+
+### Animation 2 – BPE lärs från träningstext
+
+- **Ordlistan är rum ×5, rummet ×5, vardag ×4, vardags ×2, vardagsrummet ×3,
+  sovrummet ×2**, med 10 sammanslagningar. Jag tog bort SPEC:s exempelord
+  "matta/mattan": de gav många lika vanliga par och lärde sig inte färdigt
+  på 10 sammanslagningar. (`02-tokenisering.html`)
+- **Testordet är "vardagsrum"** i stället för SPEC:s exempel
+  "vardagsmattan". Med ordlistan ovan blir det vardag | s | rum, vilket visar
+  att ett nytt ord byggs av inlärda bitar. "Vardagsmattan" skulle mest bli
+  enskilda bokstäver. Uppdelningen räknas i koden. (`02-tokenisering.html`)
+- **Vid lika antal väljs paret som kommer först i alfabetet** (jämförelse
+  tecken för tecken), och det står i bilden när det händer. Det händer i
+  sammanslagning 3 (e+t, m+e och rum+m har 10 var). (`02-tokenisering.html`)
+- **Varje sammanslagning är ett eget steg**, så nivå 4 har 14 steg per varv.
+  Tabellen visar räkningen som ledde till sammanslagningen.
+  (`02-tokenisering.html`)
