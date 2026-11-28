@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 4. Attention</title>
+<!--
+  Animation 4: Attention
+  Innehållet för alla tre nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
+-->
+<style>
+  :root {
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
+  }
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .75rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+
+  /* ---- Attention ---- */
+  #stage { min-height: 24rem; }
+  .sentRow { position: relative; padding-top: 11rem; }
+  .n3 .sentRow { padding-top: 9rem; }
+  .words { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; font-size: 2.2rem; }
+  .n3 .words { font-size: 1.5rem; }
+  .w {
+    display: inline-flex; flex-direction: column; align-items: center;
+    padding: .15rem .7rem; border-radius: var(--radius); background: var(--neutral);
+    line-height: 1.3; transition: background .5s, color .5s, opacity .5s, outline-color .5s;
+    outline: .12rem solid transparent;
+  }
+  .w.sel { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .w.strong { outline-color: var(--green); }
+  .w.future { opacity: .4; }
+  .w.masked { opacity: .3; background: #d6d3c8; }
+  .arcs { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .arc { fill: none; stroke: var(--purple); stroke-linecap: round; transition: stroke-width .7s, opacity .7s, stroke .5s; }
+  .arc.strong { stroke: var(--green); }
+  .arcLabel { font-size: 1rem; font-weight: 600; fill: var(--purple); text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: .3rem; transition: opacity .7s; }
+  .arcLabel.strong { fill: var(--green); }
+  .meaning { text-align: center; margin: .9rem 0 0; font-size: 1.15rem; color: var(--text-2); min-height: 1.7em; transition: opacity .5s; }
+  .meaning b { color: var(--green); }
+  .heads { display: flex; gap: 2rem; margin-top: .5rem; }
+  .head { flex: 1; min-width: 0; }
+  .head .sentRow { padding-top: 9rem; }
+  .head .words { font-size: 1.35rem; gap: .4rem; }
+  .head .w { padding: .1rem .45rem; }
+  .head .arcLabel { font-size: .85rem; }
+  .gone { display: none !important; }
+  .hidden { opacity: 0; }
+
+  /* Q/K/V-staplar (nivå 3) */
+  .qkv { display: flex; gap: .3rem; margin-top: .2rem; font-size: .5rem; transition: opacity .5s; }
+  .qkv .grp { display: flex; flex-direction: column; align-items: center; }
+  .qkv .bars { display: flex; align-items: flex-end; gap: .06rem; height: 1.6rem; }
+  .qkv .bars i { display: block; width: .28rem; border-radius: .06rem; }
+  .qkv .q i { background: var(--purple); } .qkv .k i { background: var(--accent-text); } .qkv .v i { background: var(--gray-line); }
+  .qkv span { font-size: 1.1em; color: var(--text-3); font-weight: 600; line-height: 1.2; }
+  .n1 .qkv, .n2 .qkv { display: none; }
+
+  #mech { display: flex; gap: 2.5rem; margin-top: .8rem; justify-content: center; align-items: flex-start; }
+  #calc { min-width: 0; font-size: .95rem; }
+  #calc table { border-collapse: collapse; }
+  #calc td, #calc th { padding: .12rem .5rem; text-align: left; white-space: nowrap; }
+  #calc th { font-size: .8rem; font-weight: 500; color: var(--text-3); }
+  #calc td.num { font-family: ui-monospace, Consolas, monospace; text-align: right; }
+  #calc tr.masked td { color: var(--gray-node); }
+  #calc tr.best td { color: var(--green); font-weight: 600; }
+  .wbar { display: inline-block; height: .8rem; background: var(--purple); border-radius: .15rem; vertical-align: middle; transition: width .7s; }
+  #calc .out { margin: .5rem 0 0; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+  #heat { flex: none; }
+  .hm { display: grid; grid-template-columns: auto repeat(5, 2.6rem); gap: .12rem; font-size: .75rem; align-items: center; }
+  .hm .cell { height: 2rem; border-radius: .2rem; display: flex; align-items: center; justify-content: center; font-family: ui-monospace, Consolas, monospace; font-size: .7rem; }
+  .hm .cell.mask { background: var(--neutral); color: var(--gray-node); }
+  .hm .rl { text-align: right; padding-right: .4rem; color: var(--text-2); }
+  .hm .cl { text-align: center; color: var(--text-2); font-size: .68rem; overflow: hidden; }
+  .hm .rowsel { font-weight: 700; color: var(--accent-text); }
+  .small { font-size: .85rem; color: var(--text-3); margin: .3rem 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+
+    <div id="stage">
+      <div id="single">
+        <div class="sentRow" id="mainRow"><svg class="arcs"></svg><div class="words"></div></div>
+        <p class="meaning" id="meaning"></p>
+      </div>
+      <div class="heads gone" id="heads">
+        <div class="head"><p class="label">Huvud 1 – letar efter vad som händer</p>
+          <div class="sentRow" id="headA"><svg class="arcs"></svg><div class="words"></div></div></div>
+        <div class="head"><p class="label">Huvud 2 – letar efter vem det handlar om</p>
+          <div class="sentRow" id="headB"><svg class="arcs"></svg><div class="words"></div></div></div>
+      </div>
+      <div id="mech" class="gone">
+        <div id="calc"></div>
+        <div id="heat" class="gone"></div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p id="manualText"></p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
+</main>
+
+<script>
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+  document.body.classList.add("n" + LEVEL);
+
+  // ---------- Data ----------
+  const softmax = xs => { const m = Math.max(...xs), e = xs.map(x => Math.exp(x - m)), Z = e.reduce((a, b) => a + b, 0); return e.map(x => x / Z); };
+  const num = (x, d = 2) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+
+  // Nivå 1–2: handvalda poäng mot orden FÖRE "fil" (modellen ser bara bakåt). Vikter = softmax(poäng).
+  const S1 = { words: ["Jag", "åt", "fil", "och", "flingor", "till", "frukost"], sel: 2, scores: [0.2, 2.0] };
+  const S2 = { words: ["Bilen", "bytte", "fil", "på", "motorvägen"], sel: 2, scores: [1.6, 1.8] };
+  const HEAD_A = [0.3, 2.3]; // tittar på verbet ("bytte")
+  const HEAD_B = [2.4, 0.4]; // tittar på subjektet ("Bilen")
+
+  // Nivå 3: små handvalda vektorer (d = 4) för mening 2. Allt annat räknas ut.
+  const D = 4;
+  const Q = [[0.5, 0.2, 0.6, 0.3], [1.2, 0.3, 0.9, 0.1], [1.4, 1.5, 0.8, 0.2], [0.3, 0.2, 0.4, 1.4], [0.4, 0.3, 1.0, 1.2]];
+  const K = [[1.0, 0.2, 0.8, 0.1], [0.3, 1.1, 0.7, 0.0], [0.2, 0.1, 0.3, 0.9], [0.1, 0.0, 0.2, 0.4], [0.9, 0.3, 0.4, 0.6]];
+  const V = [[0.9, 0.1, 0.2, 0.0], [0.1, 0.8, 0.3, 0.1], [0.3, 0.3, 0.6, 0.5], [0.2, 0.1, 0.1, 0.7], [0.6, 0.2, 0.7, 0.4]];
+  const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const SCORES = Q.map(q => K.map(k => dot(q, k) / Math.sqrt(D)));            // alla poäng
+  const WEIGHTS = SCORES.map((row, i) => {                                      // kausal mask + softmax
+    const w = softmax(row.slice(0, i + 1));
+    return row.map((_, j) => j <= i ? w[j] : null);
+  });
+  const OUT = WEIGHTS.map(row => V[0].map((_, c) => row.reduce((s, w, j) => s + (w || 0) * V[j][c], 0)));
+
+  // ---------- Innehåll per nivå ----------
+  // Vy: s (1/2), arcs, pct, strong, meaning, heads, l3-flaggor: qkv, scores, mask, weights, out, heat
+  const CONTENT = {
+    1: {
+      title: "Vilka ord tittar modellen på?",
+      lead: "För att förstå ett ord tittar modellen på orden före och väger in de viktigaste.",
+      steps: [
+        ["Ordet ”fil” kan betyda olika saker", { s: 1 }],
+        ["Modellen tittar på orden innan för att förstå", { s: 1, arcs: true }],
+        ["”åt” visar att det handlar om mat", { s: 1, arcs: true, strong: true, meaning: "fil = <b>filmjölk</b> (mat)" }],
+        ["Samma ord i en annan mening", { s: 2 }],
+        ["Nu tittar modellen mest på ”Bilen” och ”bytte” – det är en körfil", { s: 2, arcs: true, strong: true, meaning: "fil = <b>körfil</b> (på vägen)" }]
+      ],
+      manual: "Samma ord kan betyda olika saker, och modellen avgör betydelsen genom att titta på de andra orden. Det här kallas attention – uppmärksamhet. Lägg märke till att den bara tittar bakåt: ”flingor” kommer efter ”fil” och används inte. Förenkling att nämna: modellen gör detta för varje ord samtidigt, och på många sätt parallellt."
+    },
+    2: {
+      title: "Attention",
+      lead: "Varje token hämtar information från tidigare tokens – med vikter som summerar till 100 %.",
+      steps: [
+        ["Ordet ”fil” kan betyda olika saker", { s: 1 }],
+        ["Attention: modellen tittar på orden innan för att förstå", { s: 1, arcs: true, pct: true }],
+        ["”åt” visar att det handlar om mat", { s: 1, arcs: true, pct: true, strong: true, meaning: "fil = <b>filmjölk</b> (mat)" }],
+        ["Samma ord i en annan mening", { s: 2 }],
+        ["Nu tittar modellen mest på ”Bilen” och ”bytte” – det är en körfil", { s: 2, arcs: true, pct: true, strong: true, meaning: "fil = <b>körfil</b> (på vägen)" }],
+        ["Modellen har många ”huvuden” som tittar efter olika saker", { s: 2, heads: true }]
+      ],
+      manual: "Attention gör att varje token kan hämta information från tidigare tokens, med vikter som summerar till 100 % (uträknade med softmax från handvalda poäng). Olika attention-huvuden specialiserar sig på olika sorters samband. Förenkling att nämna: vikterna är handvalda, en token tittar egentligen också på sig själv, och riktiga modeller har tiotals huvuden i varje lager."
+    },
+    3: {
+      title: "Attention: Q, K och V",
+      lead: "Skalad dot-product attention med kausal mask, steg för steg för ”fil”.",
+      steps: [
+        ["Varje token projiceras till Q, K och V", { s: 2, qkv: true }],
+        ["Poäng: Q · K / √d mot varje tidigare token", { s: 2, qkv: true, calc: "scores" }],
+        ["Kausal mask: framtida tokens får inte ses", { s: 2, qkv: true, calc: "mask" }],
+        ["Softmax ger attention-vikter", { s: 2, qkv: true, calc: "weights", arcs: true, pct: true }],
+        ["Ny representation = viktad summa av V", { s: 2, qkv: true, calc: "out", arcs: true, pct: true }],
+        ["Hela matrisen – för alla tokens på en gång", { s: 2, qkv: true, calc: "weights", heat: true, arcs: true, pct: true }]
+      ],
+      manual: "Skalad dot-product attention: frågan (Q) från en token jämförs med nycklarna (K) från tidigare tokens, och softmax ger vikter för att blanda värdena (V). Den kausala masken gör att modellen bara kan se bakåt, vilket krävs för att gissa nästa token. Alla poäng, vikter och utdata här är uträknade. Förenkling att nämna: små vektorer (d = 4) med handvalda värden, ett enda huvud, och inga positionskodningar."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  const STEPS = C.steps;
+  const $ = id => document.getElementById(id);
+  $("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  $("back").href = HOME;
+  $("title").textContent = C.title;
+  $("lead").textContent = C.lead;
+  $("manualText").textContent = C.manual;
+
+  const AUTO_DELAY = 3000;
+  let speed = 1;
+  const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+  // ---------- Ritning ----------
+  function qkvHTML(i) {
+    const grp = (cls, vec, lab) => `<span class="grp ${cls}"><span class="bars">${vec.map(x =>
+      `<i style="height:${(0.15 + x / 1.5 * 1.45).toFixed(2)}rem"></i>`).join("")}</span><span>${lab}</span></span>`;
+    return `<span class="qkv">${grp("q", Q[i], "Q")}${grp("k", K[i], "K")}${grp("v", V[i], "V")}</span>`;
+  }
+
+  // Ritar en mening i en rad. weights: vikter för orden före sel (eller också sel på nivå 3)
+  function drawRow(row, sent, v, weights) {
+    const wordsEl = row.querySelector(".words");
+    wordsEl.innerHTML = sent.words.map((w, i) => {
+      let cls = "w";
+      if (i === sent.sel) cls += " sel";
+      if (i > sent.sel && (v.arcs || v.heads)) cls += " future";
+      if (i > sent.sel && v.calc && v.calc !== "scores") cls += " masked";
+      return `<span class="${cls}" data-i="${i}">${w}${v.qkv ? qkvHTML(i) : ""}</span>`;
+    }).join("");
+    const svg = row.querySelector(".arcs");
+    svg.innerHTML = "";
+    if (!weights) return;
+    const max = Math.max(...weights.filter((w, j) => j !== sent.sel));
+    const base = row.getBoundingClientRect();
+    const r = remPx();
+    const selEl = wordsEl.children[sent.sel].getBoundingClientRect();
+    const y = selEl.top - base.top - 2;
+    const topSpace = y - 0.3 * r;
+    const paths = [];
+    const nArcs = weights.filter((w, j) => w != null && j !== sent.sel).length;
+    let k = 0;
+    weights.forEach((w, j) => {
+      if (w == null || j === sent.sel) return;
+      // bågarna startar på olika ställen på det utvalda ordet (längst bort = längst ut), så att de inte korsar varandra
+      const x1 = selEl.left - base.left + selEl.width * (nArcs > 1 ? 0.7 - 0.4 * k / (nArcs - 1) : 0.5);
+      k++;
+      const t = wordsEl.children[j].getBoundingClientRect();
+      const x2 = t.left + t.width / 2 - base.left;
+      const h = Math.min(topSpace - 1.6 * r, 0.6 * Math.abs(x1 - x2) + 1.5 * r);
+      const strong = v.strong && w > max - 0.12; // de starkaste (nästan lika starka räknas med)
+      if (strong) wordsEl.children[j].classList.add("strong");
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", `M${x1},${y} Q${(x1 + x2) / 2},${y - 2 * h} ${x2},${y}`);
+      p.setAttribute("class", "arc" + (strong ? " strong" : ""));
+      p.style.strokeWidth = "0px";
+      p.style.transitionDuration = (0.7 * speed) + "s";
+      svg.appendChild(p);
+      paths.push([p, (0.1 + w * 0.75) * r]);
+      if (v.pct) {
+        const tx = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        tx.setAttribute("x", (x1 + x2) / 2); tx.setAttribute("y", y - h - (0.45 + w * 0.4) * r);
+        tx.setAttribute("class", "arcLabel" + (strong ? " strong" : ""));
+        tx.textContent = Math.round(w * 100) + " %";
+        svg.appendChild(tx);
+      }
+    });
+    void svg.getBoundingClientRect(); // tvinga omritning så att övergången syns
+    paths.forEach(([p, wpx]) => p.style.strokeWidth = wpx + "px");
+  }
+
+  // Avrundade procent som summerar till 100 (största rest), för det som visas
+  function pcts(ws) {
+    const raw = ws.map(w => w * 100), fl = raw.map(Math.floor);
+    let left = 100 - fl.reduce((a, b) => a + b, 0);
+    raw.map((x, i) => [x - fl[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => fl[i]++);
+    return fl;
+  }
+
+  function calcHTML(v) {
+    const i = 2, words = S2.words;
+    const pc = pcts(WEIGHTS[i].slice(0, i + 1));
+    let h = `<table><tr><th>token</th><th>Q(fil) · K / √${D}</th><th>${v.calc === "scores" ? "" : "efter mask"}</th><th>${["weights", "out"].includes(v.calc) ? "vikt (softmax)" : ""}</th></tr>`;
+    words.forEach((w, j) => {
+      const future = j > i;
+      const top = ["weights", "out"].includes(v.calc) && !future && WEIGHTS[i][j] === Math.max(...WEIGHTS[i].slice(0, i + 1));
+      h += `<tr class="${future && v.calc !== "scores" ? "masked" : ""}${top ? " best" : ""}"><td>${w}${j === i ? " (sig själv)" : ""}</td>`;
+      h += `<td class="num">${future && v.calc === "scores" ? "–" : num(SCORES[i][j])}</td>`;
+      h += `<td class="num">${v.calc === "scores" ? "" : (future ? "−∞" : num(SCORES[i][j]))}</td>`;
+      if (["weights", "out"].includes(v.calc)) {
+        h += `<td class="num">${future ? "0 %" : pc[j] + " %"} <span class="wbar" style="width:${future ? 0 : WEIGHTS[i][j] * 5}rem"></span></td>`;
+      } else h += "<td></td>";
+      h += "</tr>";
+    });
+    h += "</table>";
+    if (v.calc === "scores") h += `<p class="small">Bara ”Bilen”, ”bytte” och ”fil” själv räknas – orden efter är inte skrivna än.</p>`;
+    if (v.calc === "mask") h += `<p class="small">Framtida positioner får poängen −∞, så att softmax ger dem vikten 0.</p>`;
+    if (v.calc === "out") {
+      const terms = [0, 1, 2].map(j => `${num(WEIGHTS[i][j])}·V(${words[j]})`).join(" + ");
+      h += `<p class="out">utdata(fil) = ${terms}<br>= [${OUT[i].map(x => num(x)).join("  ")}]</p>`;
+    }
+    return h;
+  }
+
+  function heatHTML() {
+    const w = S2.words;
+    let h = `<p class="label">Attention-matris (rad = token som frågar)</p><div class="hm"><span></span>` +
+      w.map(x => `<span class="cl">${x.slice(0, 5)}</span>`).join("");
+    WEIGHTS.forEach((row, i) => {
+      h += `<span class="rl${i === 2 ? " rowsel" : ""}">${w[i]}</span>`;
+      row.forEach(x => {
+        h += x == null ? `<span class="cell mask">–</span>` :
+          `<span class="cell" style="background:rgba(90,75,216,${(0.08 + x * 0.92).toFixed(2)});color:${x > 0.45 ? "#fff" : "var(--text)"}">${Math.round(x * 100)}</span>`;
+      });
+    });
+    return h + `</div><p class="small">Grå = maskerad (framtid). Varje rad summerar till 100.</p>`;
+  }
+
+  function render() {
+    const [text, v] = STEPS[S.i];
+    $("ph").textContent = (S.i + 1) + ". " + text;
+    const sent = v.s === 1 ? S1 : S2;
+    $("single").classList.toggle("gone", !!v.heads);
+    $("heads").classList.toggle("gone", !v.heads);
+    if (v.heads) {
+      drawRow($("headA"), S2, { arcs: true, pct: true }, softmax(HEAD_A));
+      drawRow($("headB"), S2, { arcs: true, pct: true }, softmax(HEAD_B));
+    } else {
+      let weights = null;
+      if (v.arcs) weights = LEVEL === 3 ? WEIGHTS[2] : softmax(sent.scores);
+      drawRow($("mainRow"), sent, v, weights);
+    }
+    const m = $("meaning");
+    m.innerHTML = v.meaning || "";
+    m.classList.toggle("gone", LEVEL === 3);
+    $("mech").classList.toggle("gone", !v.calc);
+    if (v.calc) $("calc").innerHTML = calcHTML(v);
+    $("heat").classList.toggle("gone", !v.heat);
+    if (v.heat) $("heat").innerHTML = heatHTML();
+  }
+  addEventListener("resize", render);
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  const fresh = () => ({ i: 0 });
+  let S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const bk = $("bk");
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    S.i++;
+    if (S.i >= STEPS.length) S = fresh(); // börja om
+    render();
+    updateButtons();
+  }
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false);
+    render();
+    updateButtons();
+  }
+  function updateButtons() { bk.disabled = hist.length === 0; }
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
+  }
+  let started = false;
+  function setRunning(on) {
+    running = on;
+    const pp = $("pp");
+    if (on && !started) { started = true; pp.classList.remove("primary"); }
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+  function togglePlay() { setRunning(!running); }
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop();
+  }
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  $("nx").onclick = () => { step(); loop(); };
+  $("pp").onclick = togglePlay;
+  bk.onclick = back;
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = $("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
+  });
+
+  render();
+  updateButtons();
+</script>
+</body>
+</html>

@@ -116,3 +116,25 @@ vad, varför, vilken fil.
   animation 1 och 2. (`03-embeddings.html`)
 - **Grupperna tonas in en i taget i steg 1**, både när sidan öppnas och när
   animationen börjar om. (`03-embeddings.html`)
+
+## Animation 4 – Attention
+
+- **Nivå 1–2 visar bara bågar till orden före "fil", inte till "fil"
+  själv.** Vikterna (softmax av handvalda poäng) summerar till 100 % över
+  dessa ord. Nivå 3 räknar med "fil" själv också (18 %), som riktig kausal
+  attention, och talarmanualen på nivå 2 nämner förenklingen.
+  (`04-attention.html`)
+- **Orden efter "fil" tonas ner när bågarna visas**, så att det syns att
+  modellen bara tittar bakåt. På nivå 3 blir de grå (maskerade) från steg 3.
+  (`04-attention.html`)
+- **Under meningen visas betydelsen** ("fil = filmjölk (mat)" / "fil = körfil
+  (på vägen)") på nivå 1–2, och de starkaste bågarna och orden blir gröna
+  (resultat). I mening 2 räknas "Bilen" och "bytte" båda som starkast
+  (45 % / 55 %). (`04-attention.html`)
+- **Huvudena på nivå 2 har egna handvalda poäng** (huvud 1: 12/88 %,
+  huvud 2: 88/12 %), räknade med softmax. (`04-attention.html`)
+- **Nivå 3 använder d = 4 och handvalda Q-, K- och V-vektorer för alla fem
+  tokens.** Poäng, mask, softmax, utdata och hela matrisen räknas i koden.
+  Q/K/V visas som små staplar under varje token. (`04-attention.html`)
+- **Maskerade rutor är enfärgat grå** i stället för randiga, eftersom
+  CLAUDE.md förbjuder gradienter. (`04-attention.html`)

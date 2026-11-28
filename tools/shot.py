@@ -203,7 +203,10 @@ class Browser:
             self.cdp.call("Browser.close")
         except Exception:
             pass
-        self.p.wait(timeout=10)
+        try:
+            self.p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 
