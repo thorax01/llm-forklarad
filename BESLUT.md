@@ -63,3 +63,30 @@ vad, varför, vilken fil.
   "vektorrutor" under varje token i steg 1. Mönstret är härlett ur ID:t och
   bara symboliskt. Nätverket är lite lägre på nivå 3 för att allt ska rymmas.
   (`01-nasta-token.html`)
+
+## Animation 2 – Tokenisering
+
+- **BPE kräver 11 sammanslagningar, inte max 6.** Från 14 tecken
+  ("·vardagsrummet", mellanslaget räknas) till 3 tokens krävs 11
+  sammanslagningar, eftersom varje sammanslagning bara minskar antalet bitar
+  med ett i det här ordet. Jag visar de första 6 en i taget (ett steg var) och
+  de återstående 5 i ett svep i steg 3, där de också visas i listan.
+  Sammanslagningarna körs i koden, och koden kontrollerar att resultatet blir
+  "·vard | ags | rummet". (`02-tokenisering.html`)
+- **Mellanslaget är med i BPE-exemplet** (som "·"), så att resultatet stämmer
+  med token " vard" i meningen. (`02-tokenisering.html`)
+- **Den engelska meningen blir 7 tokens för 6 ord** (punkten är en egen token,
+  precis som i den svenska meningen). Texten säger "varje ord blir en token,
+  plus punkten", vilket är vad SPEC menar med "lika många tokens som ord".
+  Räknarna räknas i koden. (`02-tokenisering.html`)
+- **Steg 2 visar ord, steg 3 delar upp de långa orden.** I steg 2 sitter
+  "vard", "ags" och "rummet" ihop i en ruta, så att steg 3 ("Långa ord blir
+  ofta flera bitar") har något att visa. Räknaren "6 ord → 9 tokens" visas
+  från steg 3. (`02-tokenisering.html`)
+- **Nivå 3, steg 5:** en token i taget markeras, och en pil går från dess ID
+  till raden i embedding-tabellen. Tabellen visar bara meningens ID:n med "⋮"
+  emellan. Vektorerna är ett symboliskt mönster. Nivå 3 visar också "·" för
+  mellanslag. (`02-tokenisering.html`)
+- **Rubriker per nivå:** "Hur text blir tal" (1), "Tokenisering" (2),
+  "Tokenisering med BPE" (3), eftersom SPEC inte anger rubriker och ordet
+  "token" inte ska användas på nivå 1. (`02-tokenisering.html`)

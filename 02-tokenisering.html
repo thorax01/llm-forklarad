@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 2. Tokenisering</title>
+<!--
+  Animation 2: Tokenisering
+  Innehållet för alla tre nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
+-->
+<style>
+  :root {
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
+  }
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .75rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+
+  /* ---- Tokenisering ---- */
+  #stage { position: relative; display: flex; gap: 2rem; min-height: 25rem; }
+  #left { flex: 1; min-width: 0; }
+  #right { width: 19rem; flex: none; display: none; }
+  .n3 #right { display: block; }
+  .row { display: flex; flex-wrap: wrap; align-items: flex-start; min-height: 4.6rem; }
+  .sent { font-size: 2.2rem; }
+  .n3 .sent { font-size: 1.45rem; }
+  .n3 .nums { font-size: 1.3rem; }
+  .nums span { border-radius: .25rem; padding: 0 .15rem; transition: background .4s; }
+  .nums span.hl { background: var(--accent-bg); color: var(--accent-text); }
+  .tok {
+    display: inline-flex; flex-direction: column; align-items: center;
+    line-height: 1.25; padding: .15rem .45rem; margin: 0 0 .5rem .45rem;
+    border-radius: var(--radius); background: transparent;
+    transition: background .5s, margin .5s, padding .5s, border-radius .5s, opacity .5s;
+  }
+  .tok:first-child { margin-left: 0; }
+  .tok .w { white-space: pre; }
+  .tok .sp { color: var(--gray-node); }
+  .tok small {
+    font-size: .45em; color: var(--text-3); font-family: ui-monospace, Consolas, monospace;
+    display: none;
+  }
+  .ids .tok small { display: block; }
+  .c0 { background: #dcd7f5; } .c1 { background: var(--accent-bg); } .c2 { background: #ebe4d1; }
+  .plain .tok { background: transparent; margin-left: 0; padding-left: 0; padding-right: 0; }
+  .tok.j { margin-left: 0; }                       /* del av samma ord: sitter ihop */
+  .tok.jl { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 0; }
+  .tok.jr { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 0; }
+  .tok.jm { border-radius: 0; padding-left: 0; padding-right: 0; }
+  .faded .tok { opacity: .35; }
+  .tok.hl { outline: .12rem solid var(--accent-text); }
+  .counter { position: absolute; right: 0; top: 0; font-size: 1rem; color: var(--text-2); background: var(--neutral); border-radius: var(--radius); padding: .15rem .6rem; transition: opacity .5s; }
+  .counter b { color: var(--purple); }
+  .sees { margin-top: .6rem; transition: opacity .6s; }
+  .nums { font-family: ui-monospace, Consolas, monospace; font-size: 1.6rem; color: var(--purple); display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; }
+  .eng { margin-top: 1rem; transition: opacity .6s; }
+  .eng .sent { font-size: 1.6rem; }
+  .eng .row { min-height: 3.6rem; }
+  .note { font-size: 1rem; color: var(--text-2); margin: .3rem 0 0; }
+  .note b { color: var(--purple); font-weight: 600; }
+  .hidden { opacity: 0; pointer-events: none; }
+  .gone { display: none !important; }
+
+  /* BPE (nivå 3) */
+  .bpe { margin-top: .5rem; }
+  .bpe .sym { font-family: ui-monospace, Consolas, monospace; font-size: 1.5rem; display: flex; flex-wrap: wrap; gap: .3rem; }
+  .bpe .sym span { background: var(--neutral); border-radius: .3rem; padding: .05rem .35rem; transition: background .4s; }
+  .bpe .sym span.new { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .merges { font-family: ui-monospace, Consolas, monospace; font-size: .95rem; margin: 0; padding: 0; list-style: none; }
+  .merges li { padding: .05rem .4rem; border-radius: .25rem; color: var(--text-2); }
+  .merges li.cur { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .merges li.later { color: var(--text-3); }
+  .table { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; border: 1px solid var(--border); border-radius: var(--radius); padding: .3rem .5rem; }
+  .table .tr { display: flex; align-items: center; gap: .6rem; padding: .05rem .3rem; border-radius: .25rem; transition: background .4s; }
+  .table .tr.hl { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .table .tr .id { width: 4rem; text-align: right; }
+  .table .gap { color: var(--text-3); line-height: .8; padding-left: 2.4rem; }
+  .vec { display: flex; gap: .12rem; }
+  .vec i { display: block; width: .55rem; height: .7rem; border-radius: .1rem; background: var(--purple); }
+  .small { font-size: .85rem; color: var(--text-3); margin: .3rem 0 0; }
+  #arrow { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+
+    <div id="stage">
+      <div id="left">
+        <div class="row sent" id="sv"></div>
+        <div class="bpe gone" id="bpe">
+          <p class="label">BPE på ordet ”vardagsrummet” (· = mellanslag)</p>
+          <div class="sym" id="sym"></div>
+        </div>
+        <div class="sees" id="sees">
+          <p class="label" id="seesLabel"></p>
+          <div class="nums" id="nums"></div>
+        </div>
+        <div class="eng" id="eng">
+          <p class="label">Jämför med engelska</p>
+          <div class="row sent ids" id="en"></div>
+          <p class="note" id="engNote"></p>
+        </div>
+      </div>
+      <div id="right">
+        <div id="mergeBox">
+          <p class="label">Sammanslagningslista (inlärd i förväg)</p>
+          <ol class="merges" id="merges"></ol>
+        </div>
+        <div id="tableBox" class="gone">
+          <p class="label">Embedding-tabell</p>
+          <div class="table" id="table"></div>
+          <p class="small">vokabulär ≈ 100 000–200 000 tokens – en rad (vektor) per token</p>
+        </div>
+      </div>
+      <div class="counter hidden" id="counter"></div>
+      <svg id="arrow" aria-hidden="true">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#063a70"/></marker></defs>
+        <path id="arrowPath" fill="none" stroke="#063a70" stroke-width="2" marker-end="url(#ah)" d=""/>
+      </svg>
+    </div>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p id="manualText"></p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
+</main>
+
+<script>
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+  document.body.classList.add("n" + LEVEL);
+
+  // ---------- Data (illustrativ men rimlig uppdelning) ----------
+  const SENTENCE = "Katten satt på mattan i vardagsrummet.";
+  // [token, id, ordnummer]. Mellanslag hör till ordet efter. ID:n samma som i animation 1.
+  const TOKENS = [["Katten", 41871, 0], [" satt", 8302, 1], [" på", 4771, 2], [" mattan", 22917, 3],
+                  [" i", 602, 4], [" vard", 31544, 5], ["ags", 1849, 5], ["rummet", 27310, 5], [".", 13, 6]];
+  const ENGLISH = "The cat sat on the mat.";
+  const EN_TOKENS = [["The", 791], [" cat", 8415], [" sat", 7731], [" on", 389], [" the", 279], [" mat", 5634], [".", 13]];
+  const countWords = s => s.trim().split(/\s+/).length; // "vardagsrummet." räknas som ett ord
+
+  // BPE i miniatyr: tecknen i " vardagsrummet" och inlärda sammanslagningar i ordning.
+  const BPE_START = [" ", "v", "a", "r", "d", "a", "g", "s", "r", "u", "m", "m", "e", "t"];
+  const MERGES = [["e", "t"], ["r", "u"], ["a", "g"], ["ru", "m"], ["m", "et"], ["rum", "met"],
+                  ["ag", "s"], [" ", "v"], [" v", "a"], [" va", "r"], [" var", "d"]];
+  const SHOWN_MERGES = 6; // visas en i taget, resten i ett svep
+  function applyMerges(n) {
+    let s = BPE_START.slice(), last = null;
+    for (let k = 0; k < n; k++) {
+      const [a, b] = MERGES[k], out = [];
+      for (let i = 0; i < s.length; i++) {
+        if (i < s.length - 1 && s[i] === a && s[i + 1] === b) { out.push(a + b); i++; last = a + b; }
+        else out.push(s[i]);
+      }
+      s = out;
+    }
+    return { syms: s, last };
+  }
+  // Kontroll: alla sammanslagningar ger exakt uppdelningen i TOKENS
+  const bpeFinal = applyMerges(MERGES.length).syms.join("|");
+  if (bpeFinal !== " vard|ags|rummet") console.error("BPE ger fel uppdelning: " + bpeFinal);
+
+  // ---------- Innehåll per nivå ----------
+  // Varje steg: [stegnummer, text, vy]. Vy: split 0 = löptext, 1 = ord, 2 = tokens.
+  const CONTENT = {
+    1: {
+      title: "Hur text blir tal",
+      lead: "Texten delas upp i bitar, och varje bit blir ett nummer.",
+      seesLabel: "Det enda modellen ser",
+      steps: [
+        [1, "Här är en mening", { split: 0 }],
+        [2, "Meningen delas upp i små bitar", { split: 1 }],
+        [3, "Långa ord blir ofta flera bitar", { split: 2, hlLong: true }],
+        [4, "Varje bit får ett nummer", { split: 2, ids: true }],
+        [5, "Modellen ser bara numren, aldrig bokstäverna", { split: 2, ids: true, sees: true }]
+      ],
+      manual: "Datorn kan bara räkna med tal, så texten måste göras om till tal först. Det görs genom att dela upp den i bitar som var och en har ett nummer i en stor ordlista. Förenkling att nämna: uppdelningen här är ett exempel – varje modell delar upp texten lite olika."
+    },
+    2: {
+      title: "Tokenisering",
+      lead: "Text delas upp i tokens, och varje token blir ett tal.",
+      seesLabel: "Det enda modellen ser",
+      steps: [
+        [1, "Här är en mening", { split: 0 }],
+        [2, "Meningen delas upp i bitar – bitarna kallas tokens", { split: 1 }],
+        [3, "Långa ord blir ofta flera tokens", { split: 2, hlLong: true, counter: true }],
+        [4, "Varje token får ett nummer, ett ID", { split: 2, ids: true, counter: true }],
+        [5, "Modellen ser bara talen – och språket spelar roll", { split: 2, ids: true, sees: true, counter: true, english: true }]
+      ],
+      manual: "Tokens är de bitar modellen faktiskt arbetar med, ungefär som stavelser men valda efter hur vanliga de är. Vanliga ord blir en token, ovanliga och långa sammansatta ord blir flera. Det är därför priser och gränser för AI anges i tokens, inte ord. Förenkling att nämna: uppdelningen och numren är illustrativa."
+    },
+    3: {
+      title: "Tokenisering med BPE",
+      lead: "En inlärd vokabulär av delord gör text till en följd av ID:n.",
+      seesLabel: "Token-ID:n – det modellen får in",
+      steps: [[1, "Utgångsläge: tecken (egentligen bytes)", { split: 0, bpe: 0 }]]
+        .concat(Array.from({ length: SHOWN_MERGES }, (_, k) =>
+          [2, `BPE slår ihop det vanligaste paret – om och om igen (${k + 1} av ${MERGES.length})`, { split: 0, bpe: k + 1 }]))
+        .concat([
+          [3, `Resultatet: en fast vokabulär av delord (sammanslagning ${SHOWN_MERGES + 1}–${MERGES.length} i ett svep)`, { split: 2, bpe: MERGES.length }],
+          [4, "Varje token har ett ID", { split: 2, bpe: MERGES.length, ids: true, sees: true }],
+          [5, "ID:t pekar ut en rad i embedding-tabellen", { split: 2, bpe: MERGES.length, ids: true, sees: true, table: true }]
+        ]),
+      manual: "BPE lär sig en vokabulär genom att upprepade gånger slå ihop de vanligaste teckenparen i träningsdatan. Vid användning tillämpas samma sammanslagningar, och varje token blir ett index – ett radnummer i embedding-tabellen. Förenkling att nämna: sammanslagningarna och ID:n är handplockade för exemplet, inte från en riktig tokenizer, och ordningen är vald så att ordet går ihop snyggt."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  const STEPS = C.steps;
+
+  document.getElementById("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  document.getElementById("back").href = HOME;
+  document.getElementById("title").textContent = C.title;
+  document.getElementById("lead").textContent = C.lead;
+  document.getElementById("manualText").textContent = C.manual;
+  document.getElementById("seesLabel").textContent = C.seesLabel;
+
+  const AUTO_DELAY = 2600;
+  let speed = 1;
+
+  // ---------- Ritning ----------
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  function tokWord(t, plain) {
+    if (plain) return esc(t);
+    if (LEVEL === 1) return esc(t.trim());
+    return t.startsWith(" ") ? `<span class="sp">·</span>${esc(t.slice(1))}` : esc(t);
+  }
+
+  function vecHTML(id, n) {
+    let h = "";
+    for (let k = 0; k < n; k++) {
+      const v = ((id * (k + 3) * 2654435761) >>> 0) % 100 / 100;
+      h += `<i style="opacity:${(0.12 + 0.88 * v).toFixed(2)}"></i>`;
+    }
+    return `<span class="vec">${h}</span>`;
+  }
+
+  function drawSentence(v) {
+    const sv = $("sv");
+    sv.className = "row sent" + (v.split === 0 ? " plain" : "") + (v.ids ? " ids" : "") + (v.sees && LEVEL < 3 ? " faded" : "");
+    sv.innerHTML = TOKENS.map((t, i) => {
+      let cls = "tok";
+      const sameWordPrev = i > 0 && TOKENS[i - 1][2] === t[2];
+      const sameWordNext = i < TOKENS.length - 1 && TOKENS[i + 1][2] === t[2];
+      if (v.split === 0) cls += i > 0 ? " j" : "";
+      else if (v.split === 1) {
+        cls += " c" + (t[2] % 3);
+        if (sameWordPrev) cls += " j";
+        if (sameWordPrev && sameWordNext) cls += " jm";
+        else if (sameWordNext) cls += " jl";
+        else if (sameWordPrev) cls += " jr";
+      } else cls += " c" + (i % 3);
+      if (v.hlLong && t[2] === 5) cls += " hl";
+      return `<span class="${cls}" data-i="${i}"><span class="w">${tokWord(t[0], v.split === 0)}</span><small>${t[1]}</small></span>`;
+    }).join("");
+  }
+
+  function render() {
+    const [n, text, v] = STEPS[S.i];
+    $("ph").textContent = n + ". " + text;
+    drawSentence(v);
+
+    // Det modellen ser
+    $("sees").classList.toggle("hidden", !v.sees);
+    $("nums").innerHTML = TOKENS.map((t, i) => `<span data-i="${i}">${t[1]}</span>`).join("");
+
+    // Räknare (nivå 2)
+    const ctr = $("counter");
+    ctr.classList.toggle("hidden", !(v.counter && LEVEL === 2));
+    ctr.innerHTML = `${countWords(SENTENCE)} ord → <b>${TOKENS.length} tokens</b>`;
+
+    // Engelska (nivå 2, steg 5)
+    const eng = $("eng");
+    eng.classList.toggle("gone", LEVEL !== 2);
+    eng.classList.toggle("hidden", !v.english);
+    $("en").innerHTML = EN_TOKENS.map((t, i) =>
+      `<span class="tok c${i % 3}"><span class="w">${tokWord(t[0], false)}</span><small>${t[1]}</small></span>`).join("");
+    $("engNote").innerHTML = `${countWords(ENGLISH)} ord → <b>${EN_TOKENS.length} tokens</b> (varje ord blir en token, plus punkten). ` +
+      "Engelska blir ofta färre tokens per ord än svenska – modellerna har sett mest engelska.";
+
+    // BPE (nivå 3)
+    $("bpe").classList.toggle("gone", LEVEL !== 3);
+    if (LEVEL === 3) {
+      const { syms, last } = applyMerges(v.bpe);
+      const justMerged = v.bpe >= 1 && v.bpe <= SHOWN_MERGES ? last : null;
+      $("sym").innerHTML = syms.map(s =>
+        `<span class="${s === justMerged || (v.bpe > SHOWN_MERGES && s.length > 1) ? "new" : ""}">${esc(s.replace(/ /g, "·"))}</span>`).join("");
+      $("merges").innerHTML = MERGES.map((m, k) => {
+        if (k >= v.bpe) return "";
+        const cls = k === v.bpe - 1 && v.bpe <= SHOWN_MERGES ? "cur" : (k >= SHOWN_MERGES ? "later" : "");
+        const show = x => esc(x.replace(/ /g, "·"));
+        return `<li class="${cls}">${k + 1}. ${show(m[0])} + ${show(m[1])} → ${show(m[0] + m[1])}</li>`;
+      }).join("");
+      $("mergeBox").classList.toggle("gone", !!v.table);
+      $("tableBox").classList.toggle("gone", !v.table);
+      if (v.table) {
+        const ids = [...new Set(TOKENS.map(t => t[1]))].sort((a, b) => a - b);
+        $("table").innerHTML = `<div class="tr"><span class="id">0</span>${vecHTML(1, 10)}</div><div class="gap">⋮</div>` +
+          ids.map(id => `<div class="tr" data-id="${id}"><span class="id">${id}</span>${vecHTML(id, 10)}</div><div class="gap">⋮</div>`).join("") +
+          `<div class="tr"><span class="id">≈100 000</span>${vecHTML(7, 10)}</div>`;
+      }
+    }
+    startCycle(!!v.table);
+  }
+
+  // Nivå 3, steg 5: en token i taget pekar ut sin rad i tabellen (bara visuellt)
+  let cycleTimer = null, cycleIdx = 0;
+  function startCycle(on) {
+    clearInterval(cycleTimer);
+    $("arrowPath").setAttribute("d", "");
+    if (!on) return;
+    cycleIdx = 0;
+    showArrow();
+    cycleTimer = setInterval(() => { cycleIdx = (cycleIdx + 1) % TOKENS.length; showArrow(); }, 1100 * speed);
+  }
+  function showArrow() {
+    const stage = $("stage").getBoundingClientRect();
+    document.querySelectorAll("#sv .tok").forEach(el => el.classList.toggle("hl", +el.dataset.i === cycleIdx));
+    const id = TOKENS[cycleIdx][1];
+    document.querySelectorAll("#table .tr").forEach(el => el.classList.toggle("hl", +el.dataset.id === id));
+    document.querySelectorAll("#nums span").forEach(el => el.classList.toggle("hl", +el.dataset.i === cycleIdx));
+    // Pilen går från talet i ID-raden, ner under raden, åt höger och upp till tabellraden
+    const a = document.querySelector(`#nums span[data-i="${cycleIdx}"]`).getBoundingClientRect();
+    const numsBox = $("nums").getBoundingClientRect();
+    const b = document.querySelector(`#table .tr[data-id="${id}"]`).getBoundingClientRect();
+    const right = $("right").getBoundingClientRect();
+    const x1 = a.left + a.width / 2 - stage.left, y1 = a.bottom - stage.top;
+    const yb = numsBox.bottom - stage.top + 12;
+    const xm = right.left - stage.left - 16;
+    const x2 = b.left - stage.left - 4, y2 = b.top + b.height / 2 - stage.top;
+    $("arrowPath").setAttribute("d", `M${x1},${y1} V${yb} H${xm} V${y2} H${x2}`);
+  }
+  addEventListener("resize", () => { if (cycleTimer) showArrow(); });
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  const fresh = () => ({ i: 0 });
+  let S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const bk = $("bk");
+
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    S.i++;
+    if (S.i >= STEPS.length) S = fresh(); // börja om
+    render();
+    updateButtons();
+  }
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false); // backa = man vill förklara, så animationen pausas
+    render();
+    updateButtons();
+  }
+  function updateButtons() { bk.disabled = hist.length === 0; }
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
+  }
+  let started = false;
+  function setRunning(on) {
+    running = on;
+    const pp = $("pp");
+    if (on && !started) { started = true; pp.classList.remove("primary"); }
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+  function togglePlay() { setRunning(!running); }
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop();
+    if (cycleTimer) startCycle(true);
+  }
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  $("nx").onclick = () => { step(); loop(); };
+  $("pp").onclick = togglePlay;
+  bk.onclick = back;
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = $("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
+  });
+
+  render();
+  updateButtons();
+</script>
+</body>
+</html>
