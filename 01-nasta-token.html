@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 1. Nästa token</title>
+<!--
+  Animation 1: Nästa token
+  Talarmanualen finns i <aside id="manual"> längre ner (visas med tangenten M).
+-->
+<style>
+  :root {
+    --text: #141413;
+    --text-2: #3d3c38;
+    --text-3: #5a5954;
+    --bg: #e6e4dc;
+    --surface: #ffffff;
+    --neutral: #e8e6de;
+    --border: #bfbcb1;
+    --accent-bg: #d2e5fa;
+    --accent-text: #063a70;
+    --purple: #5a4bd8;
+    --purple-light: #a39bf0;
+    --gray-node: #a3a197;
+    --gray-line: #6f6e68;
+    --green: #0e8a5f;
+    --radius: .5rem;
+  }
+  /* Allt skalas med skärmbredden: 1rem ≈ 22 px på 1920 px, ≈ 29 px på 2560 px */
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .back { display: inline-block; font-size: .85rem; color: var(--text-3); text-decoration: none; margin-bottom: .35rem; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .75rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  #chips { display: flex; flex-wrap: wrap; gap: .4rem; min-height: 3.6rem; margin-bottom: .75rem; }
+  .chip {
+    font-size: 1.3rem; padding: .2rem .8rem;
+    border-radius: var(--radius);
+    background: var(--neutral); color: var(--text);
+    display: inline-flex; flex-direction: column; align-items: center;
+    line-height: 1.3;
+    transition: all .4s;
+  }
+  .chip small { font-size: .6em; color: var(--text-3); font-family: ui-monospace, Consolas, monospace; }
+  .chip.new { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  #net { display: block; width: 100%; height: auto; max-height: 22vh; }
+  #bars { min-height: 8rem; }
+  .br { display: flex; align-items: center; gap: .6rem; font-size: 1.05rem; margin: .3rem 0; }
+  .br .n { width: 5.5rem; text-align: right; color: var(--text-2); }
+  .br .t { flex: 1; height: 1.15rem; background: var(--neutral); border-radius: .25rem; overflow: hidden; }
+  .br .f { height: 100%; width: 0; background: var(--purple); transition: width .8s; }
+  .br .p { width: 3rem; font-size: 1rem; color: var(--text-2); }
+  .br.win .f { background: var(--green); }
+  .br.win .n { color: var(--text); font-weight: 700; }
+  .br.win .p { color: var(--green); font-weight: 700; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">&larr; Alla animationer</a>
+  <h1>Hur en språkmodell skriver text</h1>
+  <p class="lead">Modellen gissar en token i taget, och upprepar samma steg om och om igen.</p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+
+    <p class="label">Text och tokens</p>
+    <div id="chips"></div>
+
+    <p class="label">Modellens lager</p>
+    <svg id="net" viewBox="0 0 680 170" role="img" aria-label="Symboliskt neuralt nätverk som tänds upp när beräkningen passerar"></svg>
+
+    <p class="label" style="margin-top:10px">Sannolikhet för nästa token</p>
+    <div id="bars"></div>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p>Visa att en språkmodell bara gissar EN token i taget. Texten delas upp i
+    tokens som blir tal, talen räknas genom modellens lager, och ut kommer en
+    sannolikhet för varje möjlig nästa token. En väljs, läggs till, och allt
+    börjar om. Förenklingar att nämna: nätverket är symboliskt (riktiga modeller
+    har dussintals lager och miljarder parametrar), och här vinner alltid det
+    mest sannolika ordet – i verkligheten slumpar modellen ofta bland
+    toppkandidaterna (styrs av "temperatur").</p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
+</main>
+
+<script>
+  // Startprompt: [token, token-id]
+  const START = [["Katten", 41871], [" satt", 8302], [" på", 4771]];
+
+  // Kandidater per runda: [token, sannolikhet]. Första kandidaten väljs.
+  const ROUNDS = [
+    [["mattan", .42], ["soffan", .23], ["taket", .11], ["golvet", .09], ["bordet", .06]],
+    [["och", .38], [".", .31], ["spann", .12], ["medan", .08], ["hela", .05]],
+    [["spann", .47], ["sov", .22], ["tittade", .14], ["väntade", .07], ["åt", .04]],
+    [["nöjt", .36], [".", .29], ["högt", .15], ["lugnt", .10], ["tyst", .04]]
+  ];
+
+  const PHASE_TEXT = [
+    "1. Texten delas upp i tokens, och varje token blir ett tal",
+    "2. Talen räknas genom modellens lager, där modellen väger ihop vad orden betyder tillsammans",
+    "3. Ut kommer en sannolikhet för varje möjlig nästa token",
+    "4. En token väljs och läggs till texten, sedan börjar allt om"
+  ];
+
+  const AUTO_DELAY = 2300;   // ms mellan steg i autoläge (vid normal hastighet)
+  const NET_DURATION = 1800; // ms för att passera lagren (vid normal hastighet)
+  let speed = 1;             // faktor: större = långsammare
+
+  // --- Bygg nätverket ---
+  const net = document.getElementById("net");
+  const NS = "http://www.w3.org/2000/svg";
+  const LAYERS = 6, PER_LAYER = 5;
+  const nodes = [], edges = [];
+  const X = i => 70 + i * 108;
+  const Y = j => 25 + j * 30;
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  for (let i = 0; i < LAYERS - 1; i++)
+    for (let a = 0; a < PER_LAYER; a++)
+      for (let b = 0; b < PER_LAYER; b++) {
+        const l = document.createElementNS(NS, "line");
+        l.setAttribute("x1", X(i)); l.setAttribute("y1", Y(a));
+        l.setAttribute("x2", X(i + 1)); l.setAttribute("y2", Y(b));
+        l.setAttribute("stroke-width", "0.6");
+        net.appendChild(l);
+        edges.push([i, l]);
+      }
+  for (let i = 0; i < LAYERS; i++)
+    for (let j = 0; j < PER_LAYER; j++) {
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", X(i)); c.setAttribute("cy", Y(j)); c.setAttribute("r", 7);
+      net.appendChild(c);
+      nodes.push([i, c]);
+    }
+
+  // --- Tillstånd ---
+  let toks = START.map(t => [t[0], t[1], false]);
+  let round = 0, phase = 0, running = false, animStart = 0, timer = null;
+  const chips = document.getElementById("chips");
+  const bars = document.getElementById("bars");
+
+  function drawChips() {
+    chips.innerHTML = toks.map(t =>
+      `<span class="chip${t[2] ? " new" : ""}">${t[0].replace(/ /g, "&nbsp;")}` +
+      `${phase === 0 || t[2] ? `<small>${t[1]}</small>` : ""}</span>`
+    ).join("");
+  }
+
+  function drawBars(show, win) {
+    bars.innerHTML = ROUNDS[round].map((c, k) =>
+      `<div class="br${win && k === 0 ? " win" : ""}">` +
+      `<span class="n">${c[0]}</span>` +
+      `<span class="t"><span class="f" style="transition-duration:${0.8 * speed}s"></span></span>` +
+      `<span class="p">${show ? Math.round(c[1] * 100) + "%" : ""}</span></div>`
+    ).join("");
+    if (show) {
+      void bars.offsetWidth; // tvinga omritning så att övergången syns
+      bars.querySelectorAll(".f").forEach((f, k) =>
+        f.style.width = (ROUNDS[round][k][1] * 200) + "%");
+    }
+  }
+
+  function setNet(p) {
+    const a = p * LAYERS;
+    nodes.forEach(([i, c]) => {
+      const on = a > i && a < i + 1.6;
+      c.setAttribute("fill", on ? css("--purple") : (a > i ? css("--purple-light") : css("--gray-node")));
+      c.setAttribute("r", on ? 8.5 : 7);
+    });
+    edges.forEach(([i, l]) => {
+      const on = a > i + 0.5 && a < i + 1.5;
+      l.setAttribute("stroke", on ? css("--purple") : css("--gray-line"));
+      l.setAttribute("opacity", on ? 0.9 : 0.4);
+    });
+  }
+
+  function animateNet() {
+    if (phase !== 1) return;
+    const p = Math.min(1, (performance.now() - animStart) / (NET_DURATION * speed));
+    setNet(p);
+    if (p < 1) requestAnimationFrame(animateNet);
+  }
+
+  function render() {
+    document.getElementById("ph").textContent = PHASE_TEXT[phase];
+    drawChips();
+    if (phase === 0) { setNet(0); drawBars(false); }
+    if (phase === 1) { animStart = performance.now(); animateNet(); drawBars(false); }
+    if (phase === 2) { setNet(1); drawBars(true, false); }
+    if (phase === 3) { drawBars(true, true); }
+  }
+
+  // Historik så att man kan backa: en ögonblicksbild före varje steg
+  const hist = [];
+  const bk = document.getElementById("bk");
+
+  function step() {
+    hist.push({ toks: toks.map(t => [...t]), round, phase });
+    if (hist.length > 200) hist.shift();
+    bk.disabled = false;
+    toks.forEach(t => t[2] = false);
+    phase++;
+    if (phase === 4) {
+      const w = ROUNDS[round][0][0];
+      toks.push([(w === "." ? "" : " ") + w, Math.floor(1000 + Math.random() * 50000), true]);
+      round++;
+      phase = 0;
+      if (round >= ROUNDS.length) {
+        round = 0;
+        toks = START.map(t => [t[0], t[1], false]);
+      }
+    }
+    render();
+  }
+
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
+  }
+
+  function setRunning(on) {
+    running = on;
+    const pp = document.getElementById("pp");
+    if (on) pp.classList.remove("primary"); // startknappen blir en vanlig pausknapp
+    pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+
+  function togglePlay() { setRunning(!running); }
+
+  function back() {
+    if (!hist.length) return;
+    const s = hist.pop();
+    toks = s.toks; round = s.round; phase = s.phase;
+    bk.disabled = hist.length === 0;
+    setRunning(false); // backa = man vill förklara, så animationen pausas
+    render();
+  }
+
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop(); // starta om nedräkningen med ny hastighet
+  }
+
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  document.getElementById("nx").onclick = () => { step(); loop(); };
+  document.getElementById("pp").onclick = togglePlay;
+  bk.onclick = back;
+  bk.disabled = true;
+  document.addEventListener("keydown", e => {
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    if (e.code === "ArrowLeft") back();
+    if (e.code === "Escape") location.href = "index.html";
+    if (e.code === "KeyM") { const m = document.getElementById("manual"); m.hidden = !m.hidden; }
+    if (e.code === "ArrowRight") { step(); loop(); }
+  });
+
+  render();
+  loop();
+</script>
+</body>
+</html>
