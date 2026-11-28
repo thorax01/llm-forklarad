@@ -2,7 +2,7 @@
 
 Sex korta animationer som förklarar, en sak i taget, hur en stor
 språkmodell (LLM) som ChatGPT eller Claude skriver text. De är gjorda för att
-visas på en stor skärm medan någon pratar, och varje animation finns på tre
+visas på en stor skärm medan någon pratar, och varje animation finns på fyra
 nivåer.
 
 | Nr | Fil | Idé |
@@ -33,7 +33,7 @@ starta, eller stega fram med →.
 | Tangent | Gör |
 |---|---|
 | 1–6 | Öppnar animation 1–6 |
-| Q / W / E | Väljer nivå 1 / 2 / 3 |
+| Q / W / E / R | Väljer nivå 1 / 2 / 3 / 4 |
 
 **I en animation**
 
@@ -57,14 +57,19 @@ musen.
 | 1 | Nybörjare | Vet ingenting om AI. Vardagliga ord, inga fackuttryck. |
 | 2 | Viss kunskap | Har använt ChatGPT eller Claude. Några fackord förklaras. |
 | 3 | Kunnig | Vet en del om AI. Visar mekanismen och siffrorna. |
+| 4 | Fördjupning | Vill se under huven. Hur det görs i praktiken. |
 
-- Nivån väljs på startsidan och följer med i länkarna som `?niva=1`, `2`
-  eller `3`. Man kan alltså också öppna t.ex. `04-attention.html?niva=3`
+- Nivån väljs på startsidan och följer med i länkarna som `?niva=1`, `2`,
+  `3` eller `4`. Man kan alltså också öppna t.ex. `04-attention.html?niva=4`
   direkt.
 - Senast valda nivå sparas i webbläsaren och används nästa gång. Utan sparad
   nivå blir det nivå 1.
 - Varje animation visar samma idé på alla nivåer. En högre nivå visar mer
   exakt och mer detaljerat, inte fler idéer.
+- Nivå 4 visar hur det görs i praktiken: KV-cache och kontextfönster,
+  BPE som lärs från text, räkna med ord (kung − man + kvinna), ett helt
+  transformerblock, top-k mot top-p och entropi, samt backpropagation med
+  SGD mot Adam.
 - Varje nivå har en egen talarmanual (tangenten M) med vad publiken ska
   förstå och vilken förenkling som bör nämnas.
 

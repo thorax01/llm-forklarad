@@ -301,3 +301,18 @@ vad, varför, vilken fil.
   omnormaliserade sannolikheter, uträknade. (`05-temperatur.html`)
 - **Steg 4 ("kombinationen i praktiken") använder T = 0,8**, där top-p
   behåller fyra kandidater och top-k tre. (`05-temperatur.html`)
+
+### Animation 6 – backpropagation, batch och optimerare
+
+- **Nätet är 3 → 4 (tanh) → 5 med startvikter från ett fast frö** (enkel
+  linjär kongruensgenerator, vikter i [−0,5; 0,5]). Framåt, δ-värden,
+  gradienter, uppdatering och båda kurvorna räknas i koden.
+  (`06-traning.html`)
+- **Steg 1–4 följer ett exempel ("Katten satt på"), steg 5 uppdaterar med en
+  batch av alla tre meningarna** (medelvärdet av gradienterna, SGD med
+  η = 0,5). Linjernas tjocklek visar vikterna och ändras i steg 5.
+  (`06-traning.html`)
+- **Jämförelsen SGD mot Adam använder SGD med η = 0,1** (Adam α = 0,05),
+  300 batchsteg var från samma start. Med η = 0,5 var kurvorna nästan
+  identiska och visade ingen skillnad. Texten anger stegvärdena, så
+  jämförelsen är ärlig om inställningarna. (`06-traning.html`)

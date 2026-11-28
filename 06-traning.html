@@ -123,6 +123,31 @@
   .counter b { color: var(--purple); }
   .final { margin: .9rem 0 0; font-size: 1.1rem; color: var(--text); background: var(--accent-bg); color: var(--accent-text); border-radius: var(--radius); padding: .5rem .9rem; transition: opacity .5s; }
   .gone { display: none !important; }
+
+  /* Nivå 4: backpropagation genom ett litet nät */
+  #l4 { display: none; gap: 1.5rem; align-items: flex-start; }
+  .n4 #l4 { display: flex; }
+  .n4 #stage { display: none; }
+  #net4 { display: block; flex: 1; min-width: 0; width: 100%; height: auto; max-height: 58vh; }
+  #net4 .edge { transition: stroke-width .8s, stroke .5s; }
+  #net4 .node { stroke: #fff; stroke-width: 2; transition: fill .4s; }
+  #net4 .node.target { stroke: var(--green); stroke-width: 4; }
+  #net4 .lab { font-size: 17px; fill: var(--text); }
+  #net4 .val { font-size: 15px; font-family: ui-monospace, Consolas, monospace; fill: var(--text-2); }
+  #net4 .val.d { fill: var(--purple); font-weight: 700; }
+  #net4 .colh { font-size: 15px; fill: var(--text-3); font-weight: 600; }
+  #panel6 { width: 21rem; flex: none; font-size: .95rem; }
+  #panel6 .mono { font-size: .85rem; }
+  #panel6 b { color: var(--purple); font-variant-numeric: tabular-nums; }
+  #panel6 .gr { color: var(--green); font-weight: 600; }
+  #cmp { display: block; width: 100%; height: auto; }
+  #cmp .ax { stroke: var(--gray-line); stroke-width: 1; }
+  #cmp .tick { font-size: 11px; fill: var(--text-3); }
+  #cmp .sgd { fill: none; stroke: var(--gray-line); stroke-width: 2.5; }
+  #cmp .adam { fill: none; stroke: var(--purple); stroke-width: 2.5; }
+  .legend { display: flex; gap: 1rem; font-size: .9rem; margin: .3rem 0; }
+  .legend span::before { content: ""; display: inline-block; width: 1.2rem; height: .25rem; margin-right: .35rem; vertical-align: middle; background: var(--purple); }
+  .legend span.s::before { background: var(--gray-line); }
 </style>
 </head>
 <body>
@@ -148,6 +173,10 @@
     </div>
     <p id="ph"></p>
 
+    <div id="l4">
+      <svg id="net4" viewBox="0 0 760 470" role="img" aria-label="Litet neuralt nät med ett dolt lager"></svg>
+      <div id="panel6"></div>
+    </div>
     <div id="stage">
       <div>
         <p class="label">Träningsexempel</p>
@@ -268,6 +297,13 @@
       ff: "…och så miljarder gånger (här: 10 000 steg)",
       final: "Förträning (nästa-token-prediktion) → finjustering (SFT) → förstärkningsinlärning från återkoppling.",
       manual: "Korsentropiförlust på nästa token, gradienten ∂L/∂z = p − y backpropageras och parametrarna uppdateras med gradientnedstigning. För hög inlärningstakt ger instabil träning – prova η = 2,0 och se förlusten för ”Vi satt i” skjuta i höjden när de delade parametrarna dras mot ”mattan”. Förenkling att nämna: här uppdateras logits direkt (en delad del och en del per mening) i stället för vikter i ett djupt nät, utan batchar och optimerare som Adam."
+    },
+    4: {
+      title: "Backpropagation i ett litet nät",
+      lead: "Kedjeregeln räknar ut hur varje vikt bidrog till felet – lager för lager, bakåt.",
+      modelLabel: "", barsLabel: "", curveLabel: "",
+      phases: ["", "", "", "", ""], ff: "",
+      manual: "Backpropagation använder kedjeregeln för att räkna ut hur varje vikt bidrog till felet, lager för lager bakåt – alla tal här är uträknade i ett riktigt litet nät. I praktiken räknas gradienten på en batch, och optimerare som Adam anpassar steglängden per vikt; kurvorna är två riktiga körningar från samma start. Förenkling att nämna: 3 indata, 4 dolda enheter och 5 utdata – en riktig modell har miljarder vikter och tiotals lager."
     }
   };
   const C = CONTENT[LEVEL];
@@ -276,6 +312,77 @@
   for (let r = 0; r < 3; r++) for (let ph = 0; ph < 5; ph++) STEPS.push({ kind: "phase", r, ph });
   STEPS.push({ kind: "ff" });
   if (C.final) STEPS.push({ kind: "final" });
+
+  // ---------- Nivå 4: ett riktigt litet nät, 3 → 4 (tanh) → 5 ----------
+  const STEPS4 = [
+    { kind: "fwd", text: "Framåt: indata → dolt lager → logits → p" },
+    { kind: "loss", text: "Förlusten för facit" },
+    { kind: "dout", text: "Bakåt: felet vid utdata, p − y" },
+    { kind: "dhid", text: "Bakåt genom lagret: varje dold enhet får sin del av felet" },
+    { kind: "update", text: "Alla vikter justeras – en batch med tre meningar på en gång" },
+    { kind: "opt", text: "SGD mot Adam: samma problem, olika sätt att ta stegen" }
+  ];
+  if (LEVEL === 4) { STEPS.length = 0; STEPS.push(...STEPS4); }
+  const NIN = 3, NH = 4, NOUT = 5, ETA4 = 0.5, SGD_CMP = 0.1, ADAM_LR = 0.05, OPT_STEPS = 300;
+  function lcg(a) { return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
+  function initParams() {
+    const r = lcg(11), w = () => Math.round((r() - 0.5) * 100) / 100; // fasta startvikter i [−0,5; 0,5]
+    return { W1: Array.from({ length: NIN }, () => Array.from({ length: NH }, w)), b1: Array(NH).fill(0),
+             W2: Array.from({ length: NH }, () => Array.from({ length: NOUT }, w)), b2: Array(NOUT).fill(0) };
+  }
+  function forward(P, s) {
+    const a = P.W1[s].map((x, i) => x + P.b1[i]);          // one-hot in: rad s i W1
+    const h = a.map(Math.tanh);
+    const z = P.b2.map((b, j) => b + h.reduce((t, hi, i) => t + hi * P.W2[i][j], 0));
+    const pr = softmax(z);
+    return { h, z, p: pr, L: -Math.log(pr[SENTS[s].y]) };
+  }
+  function backward(P, s) {
+    const f = forward(P, s), y = SENTS[s].y;
+    const dz = f.p.map((x, j) => x - (j === y ? 1 : 0));                         // δ_ut = p − y
+    const dh = f.h.map((hi, i) => P.W2[i].reduce((t, w, j) => t + w * dz[j], 0)); // Wᵀ δ_ut
+    const da = dh.map((x, i) => x * (1 - f.h[i] * f.h[i]));                     // ⊙ (1 − h²)
+    const g = { W1: P.W1.map(r => r.map(() => 0)), b1: da.slice(), W2: P.W2.map((r, i) => r.map((_, j) => f.h[i] * dz[j])), b2: dz.slice() };
+    g.W1[s] = da.slice();
+    return { f, dz, da, g };
+  }
+  function batchGrad(P) {
+    const gs = [0, 1, 2].map(s => backward(P, s).g);
+    const avg = (key) => gs[0][key].map((row, i) => Array.isArray(row) ? row.map((_, j) => gs.reduce((t, g) => t + g[key][i][j], 0) / 3) : gs.reduce((t, g) => t + g[key][i], 0) / 3);
+    return { W1: avg("W1"), b1: avg("b1"), W2: avg("W2"), b2: avg("b2") };
+  }
+  const batchLoss = P => [0, 1, 2].reduce((t, s) => t + forward(P, s).L, 0) / 3;
+  const clone = P => JSON.parse(JSON.stringify(P));
+  function sgdStep(P, g, lr) {
+    for (const k of ["W1", "b1", "W2", "b2"]) P[k] = P[k].map((r, i) => Array.isArray(r) ? r.map((x, j) => x - lr * g[k][i][j]) : r - lr * g[k][i]);
+  }
+  // Två riktiga körningar från samma start: SGD (η = 0,1) och Adam (α = 0,05)
+  function runOptimizers() {
+    const P1 = initParams(), P2 = initParams(), sgd = [batchLoss(P1)], adam = [batchLoss(P2)];
+    const m = {}, v = {};
+    for (const k of ["W1", "b1", "W2", "b2"]) { m[k] = clone(P2[k]).map(r => Array.isArray(r) ? r.map(() => 0) : 0); v[k] = clone(m[k]); }
+    const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+    for (let t = 1; t <= OPT_STEPS; t++) {
+      sgdStep(P1, batchGrad(P1), SGD_CMP); sgd.push(batchLoss(P1));
+      const g = batchGrad(P2);
+      for (const k of ["W1", "b1", "W2", "b2"]) P2[k] = P2[k].map((r, i) => {
+        const upd = (x, gi, mi, vi, set) => { const mm = b1 * mi + (1 - b1) * gi, vv = b2 * vi + (1 - b2) * gi * gi; set(mm, vv);
+          return x - ADAM_LR * (mm / (1 - Math.pow(b1, t))) / (Math.sqrt(vv / (1 - Math.pow(b2, t))) + eps); };
+        if (Array.isArray(r)) return r.map((x, j) => upd(x, g[k][i][j], m[k][i][j], v[k][i][j], (mm, vv) => { m[k][i][j] = mm; v[k][i][j] = vv; }));
+        return upd(r, g[k][i], m[k][i], v[k][i], (mm, vv) => { m[k][i] = mm; v[k][i] = vv; });
+      });
+      adam.push(batchLoss(P2));
+    }
+    return { sgd, adam };
+  }
+  const OPT = LEVEL === 4 ? runOptimizers() : null;
+  function fresh4() { return { i: 0, P: initParams(), before: null }; }
+  function enter4(st) {
+    if (STEPS4[st.i].kind === "update") {
+      st.before = clone(st.P);
+      sgdStep(st.P, batchGrad(st.P), ETA4);
+    }
+  }
 
   const $ = id => document.getElementById(id);
   $("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
@@ -336,7 +443,7 @@
 
   // ---------- Tillstånd ----------
   // S: parametrar, var vi är, förlusthistorik (steg, L) och inlärningstakt. Sparas som ögonblicksbilder.
-  const fresh = () => ({ i: 0, b: [0, 0, 0, 0, 0], h: H0.map(r => r.slice()), losses: [], ffLosses: [], steps: 0,
+  const fresh = () => LEVEL === 4 ? fresh4() : ({ i: 0, b: [0, 0, 0, 0, 0], h: H0.map(r => r.slice()), losses: [], ffLosses: [], steps: 0,
                          eta: S0eta(), last: null, before: null });
   function S0eta() { return (typeof S !== "undefined" && S) ? S.eta : 0.5; }
 
@@ -435,7 +542,68 @@
     counterAnim = requestAnimationFrame(f);
   }
 
+  function render4() {
+    const sp = STEPS4[S.i];
+    $("ph").textContent = (S.i + 1) + ". " + sp.text;
+    const P = sp.kind === "opt" ? S.P : (S.before || S.P); // steg 1–5 visar värdena före uppdateringen
+    const ex = 0;                        // exemplet som följs: "Katten satt på"
+    const bw = backward(P, ex), f = bw.f;
+    const svg = $("net4");
+    const X = [200, 430, 640], Yin = i => 110 + i * 120, Yh = i => 80 + i * 105, Yo = j => 55 + j * 90;
+    const nm = (x, d = 2) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+    const after = sp.kind === "update" || sp.kind === "opt" ? S.P : P;
+    let h = `<text class="colh" x="${X[0]}" y="22" text-anchor="middle">indata</text><text class="colh" x="${X[1]}" y="22" text-anchor="middle">dolt lager (tanh)</text><text class="colh" x="${X[2]}" y="22" text-anchor="middle">utdata p</text>`;
+    const edge = (x1, y1, x2, y2, wv) => `<line class="edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${wv >= 0 ? "#5a4bd8" : "#a3a197"}" stroke-width="${(0.4 + Math.abs(wv) * 5).toFixed(2)}" opacity=".55"/>`;
+    for (let i = 0; i < NIN; i++) for (let k = 0; k < NH; k++) h += edge(X[0] + 14, Yin(i), X[1] - 14, Yh(k), after.W1[i][k]);
+    for (let k = 0; k < NH; k++) for (let j = 0; j < NOUT; j++) h += edge(X[1] + 14, Yh(k), X[2] - 14, Yo(j), after.W2[k][j]);
+    const back = sp.kind === "dout" || sp.kind === "dhid";
+    for (let i = 0; i < NIN; i++) {
+      h += `<circle class="node" cx="${X[0]}" cy="${Yin(i)}" r="14" fill="${i === ex ? "#5a4bd8" : "#e8e6de"}"/>`;
+      h += `<text class="lab" x="${X[0] - 22}" y="${Yin(i) + 6}" text-anchor="end">${SENTS[i].text}</text>`;
+      h += `<text class="val" x="${X[0]}" y="${Yin(i) + 34}" text-anchor="middle">${i === ex ? 1 : 0}</text>`;
+    }
+    for (let k = 0; k < NH; k++) {
+      const showD = sp.kind === "dhid";
+      h += `<circle class="node" cx="${X[1]}" cy="${Yh(k)}" r="14" fill="${showD ? (bw.da[k] >= 0 ? "#a39bf0" : "#0e8a5f") : "#a39bf0"}"/>`;
+      h += `<text class="val${showD ? " d" : ""}" x="${X[1] + 22}" y="${Yh(k) + 5}">${showD ? "δ " + nm(bw.da[k], 3) : "h " + nm(f.h[k])}</text>`;
+    }
+    for (let j = 0; j < NOUT; j++) {
+      const showD = back;
+      const tgt = j === SENTS[ex].y && sp.kind !== "fwd";
+      h += `<circle class="node${tgt ? " target" : ""}" cx="${X[2]}" cy="${Yo(j)}" r="14" fill="${showD ? (bw.dz[j] >= 0 ? "#a39bf0" : "#0e8a5f") : "#5a4bd8"}"/>`;
+      h += `<text class="lab" x="${X[2] + 24}" y="${Yo(j) - 2}">${WORDS[j]}</text>`;
+      h += `<text class="val${showD ? " d" : ""}" x="${X[2] + 24}" y="${Yo(j) + 17}">${showD ? "δ " + nm(bw.dz[j]) : Math.round(f.p[j] * 100) + " %"}</text>`;
+    }
+    svg.innerHTML = h;
+    const pan = $("panel6");
+    const fac = WORDS[SENTS[ex].y];
+    if (sp.kind === "fwd") pan.innerHTML = `<p class="label">Exempel: ”${SENTS[ex].text} ___”</p><p>Indata är en etta för meningen. Det dolda lagret räknar h = tanh(W<sub>1</sub> · x + b<sub>1</sub>), utdata z = W<sub>2</sub> · h + b<sub>2</sub> och p = softmax(z).</p><p>Startvikterna är små slumptal (fast frö), så gissningen är nästan jämn: p(${fac}) = <b>${Math.round(f.p[0] * 100)} %</b>.</p>`;
+    if (sp.kind === "loss") pan.innerHTML = `<p class="label">Förlust</p><p class="mono">L = −log p(${fac}) = −log ${nm(f.p[SENTS[ex].y])} = <b>${nm(f.L)}</b></p><p>Facit är <span class="gr">${fac}</span> (grön ring).</p>`;
+    if (sp.kind === "dout") pan.innerHTML = `<p class="label">Felet vid utdata</p><p class="mono">δ<sub>ut</sub> = p − y</p><p>Negativt för facit (ska upp), positivt för de andra (ska ner). Gradienten för en vikt i W<sub>2</sub> = δ<sub>ut</sub> · h.</p>`;
+    if (sp.kind === "dhid") pan.innerHTML = `<p class="label">Felet för varje dold enhet</p><p class="mono">δ<sub>dold</sub> = (W<sub>2</sub> δ<sub>ut</sub>) ⊙ (1 − h²)</p><p>Varje dold enhet får felet från utdata, viktat med sina vikter och med tanh-lutningen. Gradienten för en vikt i W<sub>1</sub> = δ<sub>dold</sub> · x.</p>`;
+    if (sp.kind === "update") {
+      const L0 = batchLoss(S.before), L1 = batchLoss(S.P);
+      pan.innerHTML = `<p class="label">Uppdatering (SGD, η = ${nm(ETA4, 1)})</p><p class="mono">W ← W − η · medel(∇W)</p><p>Gradienterna för alla tre meningarna räknas och medelvärdet används – en batch. Linjernas tjocklek visar de nya vikterna.</p>` +
+        `<p>Medelförlust för batchen: ${nm(L0)} → <b>${nm(L1)}</b></p><p>p(${fac} | ”${SENTS[ex].text}”): ${Math.round(forward(S.before, ex).p[0] * 100)} % → <span class="gr">${Math.round(forward(S.P, ex).p[0] * 100)} %</span></p>`;
+    }
+    if (sp.kind === "opt") {
+      const W = 300, H = 190, L = 30, R = 8, T = 10, B = 28, ymax = Math.max(...OPT.sgd, ...OPT.adam);
+      const px = t => L + (W - L - R) * t / OPT_STEPS, py = v => T + (H - T - B) * (1 - v / ymax);
+      const line = (arr, cls) => `<polyline class="${cls}" points="${arr.map((v, t) => px(t).toFixed(1) + "," + py(v).toFixed(1)).join(" ")}"/>`;
+      let c = `<line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H - B}"/><line class="ax" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/>`;
+      [0, 0.5, 1, 1.5].filter(v => v <= ymax).forEach(v => c += `<text class="tick" x="${L - 4}" y="${py(v) + 4}" text-anchor="end">${nm(v, 1)}</text>`);
+      [0, 100, 200, 300].forEach(t => c += `<text class="tick" x="${px(t)}" y="${H - B + 14}" text-anchor="middle">${t}</text>`);
+      c += `<text class="tick" x="${(L + W) / 2}" y="${H - 1}" text-anchor="middle">träningssteg (batchar)</text>` + line(OPT.sgd, "sgd") + line(OPT.adam, "adam");
+      const at = (arr, t) => nm(arr[t]);
+      pan.innerHTML = `<p class="label">Medelförlust, två riktiga körningar</p><svg id="cmp" viewBox="0 0 ${W} ${H}">${c}</svg>` +
+        `<div class="legend"><span class="s">SGD (η = ${nm(SGD_CMP, 1)})</span><span>Adam (α = ${nm(ADAM_LR)})</span></div>` +
+        `<p>Efter 30 steg: SGD ${at(OPT.sgd, 30)}, Adam <b>${at(OPT.adam, 30)}</b>. Efter 100: SGD ${at(OPT.sgd, 100)}, Adam <b>${at(OPT.adam, 100)}</b>.</p>` +
+        `<p>Adam anpassar steglängden för varje vikt efter hur gradienten brukar se ut.</p>`;
+    }
+  }
+
   function render(fromStep) {
+    if (LEVEL === 4) return render4();
     const sp = STEPS[S.i];
     const isFF = sp.kind === "ff" || sp.kind === "final";
     const s = isFF ? 0 : sp.r;
@@ -497,6 +665,7 @@
     if (hist.length > 5000) hist.shift();
     S.i++;
     if (S.i >= STEPS.length) S = fresh(); // börja om (behåller vald inlärningstakt)
+    else if (LEVEL === 4) enter4(S);
     else enter(S);
     render(true);
     updateButtons();
