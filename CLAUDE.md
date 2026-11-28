@@ -20,6 +20,8 @@ index.html              Startsida med nivåval och länkar
 04-attention.html
 05-temperatur.html
 06-traning.html
+07-fortraning.html
+08-eftertraning.html
 SPEC.md                 Innehåll per animation och nivå
 CLAUDE.md               Den här filen
 BESLUT.md               Egna beslut du tog när SPEC.md inte räckte

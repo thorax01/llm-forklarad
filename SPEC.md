@@ -20,7 +20,7 @@ publiken känner igen den mellan animationerna.
 Utgå från nuvarande `index.html` och lägg till nivåval.
 
 - **Rubrik:** "Hur fungerar en språkmodell?"
-- **Ingress:** "Sex korta animationer som förklarar, en sak i taget, vad som
+- **Ingress:** "Åtta korta animationer som förklarar, en sak i taget, vad som
   händer när en AI som ChatGPT eller Claude skriver text."
 - **Nivåval** mellan ingressen och korten: rubriken "Välj nivå" och fyra stora
   knappar bredvid varandra, var och en med namn och en kort rad:
@@ -30,10 +30,13 @@ Utgå från nuvarande `index.html` och lägg till nivåval.
   - **Fördjupning** – "Vill se under huven. Hur det görs i praktiken."
   - Vald knapp markeras tydligt (lila ram och ljuslila bakgrund).
     Förvald: senast valda (localStorage), annars Nybörjare.
-- **Sex kort** som i dag, alla länkade (alla animationer finns nu). Länkarna
-  får `?niva=<vald nivå>` och uppdateras direkt när nivån byts.
+- **Åtta kort**, alla länkade, i fyra kolumner (två rader) så att allt ryms.
+  Länkarna får `?niva=<vald nivå>` och uppdateras direkt när nivån byts.
+  - 7. **Förträning** – "Hur modellen lär sig språk genom att läsa enorma
+    mängder text."
+  - 8. **Efterträning** – "Hur en textgissare blir en hjälpsam assistent."
 - Kortens beskrivning är densamma för alla nivåer (den beskriver ämnet).
-- **Tangenter:** 1–6 öppnar animation. Q / W / E / R väljer nivå 1 / 2 / 3 / 4.
+- **Tangenter:** 1–8 öppnar animation. Q / W / E / R väljer nivå 1 / 2 / 3 / 4.
   Visa i tangentraden.
 
 ---
@@ -582,6 +585,175 @@ blir ett exempel:
 
 ---
 
+## 7. Förträning – `07-fortraning.html`
+
+**Idé:** Modellen förtränas genom att gissa nästa token i enorma mängder
+text – varje plats i varje text är ett träningsexempel.
+
+**Bild (alla nivåer):** Vänster: en "tratt" där källor (webb, böcker, kod,
+m.m.) filtreras och blir tokens. Mitten: meningen "Katten satt på mattan och
+spann nöjt" där modellen gissar nästa token **på varje plats samtidigt**,
+med en stapel per plats som visar hur fel gissningen var. Höger (nivå 2–4):
+siffror om skala, och på nivå 4 en kurva.
+
+**Måste räknas i koden:** förlusten per plats = −log p(rätt token), där
+p kommer från softmax av fasta logits per plats (illustrativa), och
+medelvärdet över platserna. "Före träning" = jämn fördelning över
+vokabulären, L = ln(100 000) ≈ 11,5 (räknas). På nivå 3–4 räknas också
+perplexitet, tokens per steg och antal steg.
+
+### Nivå 1 – Nybörjare
+- Steg:
+  1. "Modellen läser enorma mängder text: webbsidor, böcker och kod"
+  2. "Texten rensas: skräp och dubbletter tas bort"
+  3. "I varje mening gissar den nästa ord – på varje plats"
+  4. "Varje gissning jämförs med det rätta ordet" (staplar "hur fel")
+  5. "Så tränas den på biljoner ord, i månader, på tusentals datorer"
+- Inga siffror utom stora avrundade ("biljoner ord", "tusentals datorer").
+- **Talarmanual:** En språkmodell lär sig språk genom att läsa och gissa
+  nästa ord, om och om igen, i en enorm mängd text. Varje mening ger många
+  övningar på en gång. Förenkling: siffrorna om mängd och tid är ungefärliga
+  och varierar mycket mellan modeller.
+
+### Nivå 2 – Viss kunskap
+- Som nivå 1, men med **tokens** och **förlust** med siffror per plats och
+  medelvärdet.
+- En stapel för **datamixen** (andel webb, kod, böcker, vetenskap,
+  uppslagsverk), märkt "illustrativ".
+- Räknare: "Tokens i träningen: ~10 biljoner (storleksordning)".
+- Steg som nivå 1, men steg 4: "Förlusten är medelvärdet över alla platser".
+- **Talarmanual:** Förträningen är nästa-token-gissning i stor skala: varje
+  token i texten är ett facit för gissningen före. Datan filtreras och
+  blandas, och kvaliteten på datan betyder lika mycket som mängden.
+  Förenkling: datamixen och siffrorna är illustrativa storleksordningar.
+
+### Nivå 3 – Kunnig
+- Alla platser räknas i **en framåtpassning** tack vare den kausala masken
+  (koppla till animation 4); facit är texten förskjuten ett steg.
+- Visa: förlust per token, medelvärde (korsentropi), **perplexitet** = e^L,
+  och "före träning: ln(100 000) ≈ 11,5".
+- **Batch:** sekvenslängd × antal sekvenser = tokens per steg, t.ex.
+  4 096 × 1 024 ≈ 4,2 miljoner, och antal steg = totala tokens / tokens per
+  steg (räknas i koden).
+- Steg:
+  1. "Data: filtrering, dubblettborttagning, tokenisering"
+  2. "Facit = samma text förskjuten ett steg"
+  3. "Alla platser i en framåtpassning (kausal mask)"
+  4. "Förlust = medel av −log p(facit); perplexitet = e^L"
+  5. "Batchar på miljontals tokens, miljontals steg"
+- **Talarmanual:** Med kausal mask kan alla platser i en sekvens tränas
+  parallellt, vilket gör förträningen effektiv. Förlusten mäts i nats per
+  token, och perplexiteten säger hur många tokens modellen i snitt "tvekar"
+  mellan. Förenkling: logits per plats är påhittade; batchstorlek och
+  stegantal är typiska storleksordningar.
+
+### Nivå 4 – Fördjupning: skalningslagar
+- Som nivå 3, plus en kurva för **förlust som funktion av modellstorlek**
+  enligt den publicerade anpassningen från Chinchilla-studien (Hoffmann m.fl.
+  2022): L(N, D) = E + A/N^α + B/D^β med E = 1,69, A = 406,4, B = 410,7,
+  α = 0,34, β = 0,28 (räknas i koden).
+- **Beräkningsbudget** C ≈ 6 · N · D (flyttalsoperationer), räknas för
+  exemplen.
+- Steg:
+  1. "Förlusten beror på antal parametrar N och antal tokens D"
+  2. "Större modell → lägre förlust, men med avtagande vinst"
+  3. "Beräkningsbudget: C ≈ 6 · N · D"
+  4. "För en given budget: ungefär 20 tokens per parameter är bäst"
+  5. "I praktiken tränas mindre modeller på mer data – billigare att använda"
+- **Talarmanual:** Förlusten följer förvånansvärt jämna skalningslagar, så
+  att man kan förutsäga resultatet innan man tränar. Chinchilla-studien
+  visade att data och parametrar ska växa ungefär lika mycket. Förenkling:
+  formeln är en anpassning till en viss studies modeller och gäller inte
+  exakt för alla.
+
+---
+
+## 8. Efterträning – `08-eftertraning.html`
+
+**Idé:** En förtränad modell kan bara fortsätta text; efterträningen lär
+den att svara som en hjälpsam assistent.
+
+**Bild (alla nivåer):** Överst en kedja med rutor: Förträning →
+Finjustering → Återkoppling (nivå 4 även → Förstärkning med facit), där den
+aktuella rutan markeras. Under den frågan **"Vad är huvudstaden i Sverige?"**
+och två kolumner: "Före" (förtränad modell) och "Efter" (efter aktuellt
+steg) med modellens svar. Före: modellen fortsätter som en lista med frågor
+("Vad är huvudstaden i Norge? Vad är huvudstaden i Danmark?").
+
+**Måste räknas i koden:** sannolikheten för första ordet i svaret före och
+efter (softmax av fasta logits, illustrativa). På nivå 3–4 också
+Bradley–Terry-sannolikheten, DPO-förlusten och uppdateringen i
+förstärkningsinlärningen.
+
+### Nivå 1 – Nybörjare
+- Steg:
+  1. "En nytränad modell kan bara fortsätta text"
+  2. "Den får se tusentals exempel på frågor och bra svar"
+  3. "Nu svarar den på frågan"
+  4. "Människor väljer det bättre av två svar"
+  5. "Den lär sig svara så som människor föredrar"
+- **Talarmanual:** Efter förträningen är modellen bra på språk men vet inte
+  att den ska svara på frågor. Med exempel och med människors omdöme lär den
+  sig att vara hjälpsam – och att säga nej till skadliga önskemål.
+  Förenkling: det här görs i flera omgångar med mycket data.
+
+### Nivå 2 – Viss kunskap
+- Som nivå 1, med orden **finjustering** och **mänsklig återkoppling**.
+- Staplar för första ordet i svaret, före och efter (t.ex. "Vad", "Huvudstaden",
+  "Stockholm", "Jag"), räknade med softmax.
+- Steg som nivå 1, plus ett sista: "Samma sätt används för att lära den att
+  vägra skadliga önskemål".
+- **Talarmanual:** Finjustering är samma nästa-token-träning, men på
+  exempel med frågor och bra svar. Mänsklig återkoppling låter människor
+  jämföra svar, och modellen justeras mot det de föredrar. Förenkling:
+  sannolikheterna är illustrativa men uträknade.
+
+### Nivå 3 – Kunnig
+- **SFT:** förlusten räknas bara på svarets tokens, inte på frågans (visas
+  som en mask över tokens).
+- **Belöningsmodell:** två svar får poäng r_A och r_B, och
+  P(B bättre än A) = σ(r_B − r_A) (Bradley–Terry), räknat i koden.
+- **Optimering mot belöningen** med en "koppel" (KL-straff) som håller
+  modellen nära utgångsläget.
+- Steg:
+  1. "Förtränad modell: fortsätter text"
+  2. "SFT: nästa-token-träning på exempel – förlust bara på svaret"
+  3. "Människor jämför svar → belöningsmodell, P = σ(r_B − r_A)"
+  4. "Modellen optimeras mot belöningen, med KL-koppel till utgångsläget"
+  5. "Resultat: hjälpsam, ärlig och säker – i bästa fall"
+- **Talarmanual:** SFT lär formatet, belöningsmodellen sammanfattar
+  människors omdömen, och förstärkningsinlärning (t.ex. PPO) flyttar
+  modellen mot högre belöning utan att den glider för långt från
+  utgångsläget. Förenkling: poäng och sannolikheter är illustrativa men
+  uträknade.
+
+### Nivå 4 – Fördjupning: DPO och förstärkning med facit
+- **DPO** (direkt preferensoptimering): förlusten
+  −log σ(β · [(log π(y_v) − log π_ref(y_v)) − (log π(y_f) − log π_ref(y_f))])
+  för det vinnande svaret y_v och det förlorande y_f, räknad med
+  handvalda log-sannolikheter och β = 0,1. Visa att förlusten minskar när
+  modellen gör vinnaren troligare.
+- **Förstärkningsinlärning med facit:** uppgiften "17 · 24 = ?". Modellen
+  provar 8 svar (dragna ur en fördelning med fast slumpfrö), varje svar
+  kontrolleras (408 är rätt), belöning 1 eller 0, och sannolikheterna
+  uppdateras mot de rätta svaren (gruppens medelbelöning som baslinje).
+  Två–tre rundor visas; andelen rätt ökar (räknas i koden).
+- Text i sista steget: "Så tränas dagens resonerande modeller – på uppgifter
+  där svaret går att kontrollera."
+- Steg:
+  1. "DPO: lär direkt från par av svar – ingen separat belöningsmodell"
+  2. "Förlusten minskar när vinnaren blir troligare än förloraren"
+  3. "Förstärkning med facit: modellen provar många svar"
+  4. "Varje svar kontrolleras – rätt ger belöning"
+  5. "Rätt svar blir troligare, runda för runda"
+- **Talarmanual:** DPO använder jämförelserna direkt och är enklare än att
+  först träna en belöningsmodell. För matte och kod kan svaren kontrolleras
+  automatiskt, och då kan modellen tränas på egna försök i stor skala.
+  Förenkling: fyra möjliga svar och en enkel uppdateringsregel; riktiga
+  modeller resonerar i långa texter innan de svarar.
+
+---
+
 ## Ordlista per nivå (så att orden används konsekvent)
 
 | Begrepp | Nivå 1 | Nivå 2 | Nivå 3 | Nivå 4 |
@@ -592,3 +764,5 @@ blir ett exempel:
 | temperatur | reglage (förutsägbar–kreativ) | temperatur | temperatur T | temperatur T, top-k, top-p |
 | vikter | rattar | vikter / parametrar | parametrar, gradient | vikter, gradient, δ |
 | förlust | hur fel | förlust (loss) | korsentropi L | korsentropi L |
+| förträning | läser text och gissar | förträning | förträning, nästa-token-mål | förträning, skalningslagar |
+| efterträning | lär sig svara | finjustering, mänsklig återkoppling | SFT, belöningsmodell, RLHF | DPO, förstärkning med facit |

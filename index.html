@@ -23,11 +23,11 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     line-height: 1.5;
   }
-  main { max-width: 68rem; margin: 0 auto; padding: 2rem 1.5rem 1rem; }
+  main { max-width: 68rem; margin: 0 auto; padding: 1.5rem 1.5rem 1rem; }
   h1 { font-size: 2.4rem; font-weight: 600; margin: 0 0 .25rem; }
   .lead { color: var(--text-2); font-size: 1.25rem; margin: 0 0 1.25rem; max-width: 46rem; }
   h2.levels-title { font-size: 1rem; font-weight: 600; color: var(--text-3); margin: 0 0 .4rem; }
-  .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
   .level {
     font: inherit; text-align: left; cursor: pointer;
     background: var(--surface); color: var(--text);
@@ -41,20 +41,20 @@
   .level kbd { float: right; margin-top: .2rem; }
   .level.on { border-color: var(--purple); background: #eeebfc; }
   .level.on b { color: var(--purple); }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
   .card {
     display: flex; flex-direction: column;
     background: var(--surface);
     border: 1px solid var(--border);
     border-left: .35rem solid var(--purple);
     border-radius: .75rem;
-    padding: 1.1rem 1.25rem 1.25rem;
+    padding: .9rem 1.1rem 1rem;
     color: inherit; text-decoration: none;
-    min-height: 10rem;
+    min-height: 9rem;
   }
   .card:hover, .card:focus-visible { background: #f4f2fd; outline: none; }
   .num { font-size: .85rem; font-weight: 600; color: var(--purple); margin-bottom: .2rem; }
-  .card h3 { font-size: 1.35rem; font-weight: 600; margin: 0 0 .4rem; }
+  .card h3 { font-size: 1.3rem; font-weight: 600; margin: 0 0 .4rem; }
   .card p { margin: 0; color: var(--text-2); font-size: 1rem; }
   .card .status { margin-top: auto; padding-top: .75rem; font-size: .85rem; font-weight: 500; color: var(--purple); }
   footer { margin-top: 1.25rem; font-size: .8rem; color: var(--text-3); }
@@ -64,7 +64,7 @@
 <body>
 <main>
   <h1>Hur fungerar en språkmodell?</h1>
-  <p class="lead">Sex korta animationer som förklarar, en sak i taget, vad som händer när en AI som ChatGPT eller Claude skriver text.</p>
+  <p class="lead">Åtta korta animationer som förklarar, en sak i taget, vad som händer när en AI som ChatGPT eller Claude skriver text.</p>
 
   <h2 class="levels-title">Välj nivå</h2>
   <div class="levels" role="radiogroup" aria-label="Nivå">
@@ -111,9 +111,21 @@
       <p>Gissa, jämför med facit, justera och upprepa, miljarder gånger.</p>
       <span class="status">Öppna &rarr;</span>
     </a>
+    <a class="card" href="07-fortraning.html">
+      <span class="num">7</span>
+      <h3>Förträning</h3>
+      <p>Hur modellen lär sig språk genom att läsa enorma mängder text.</p>
+      <span class="status">Öppna &rarr;</span>
+    </a>
+    <a class="card" href="08-eftertraning.html">
+      <span class="num">8</span>
+      <h3>Efterträning</h3>
+      <p>Hur en textgissare blir en hjälpsam assistent.</p>
+      <span class="status">Öppna &rarr;</span>
+    </a>
   </div>
 
-  <footer>Tangenter: <kbd>1</kbd>–<kbd>6</kbd> öppnar en animation · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> väljer nivå 1 / 2 / 3 / 4 · <kbd>F11</kbd> helskärm</footer>
+  <footer>Tangenter: <kbd>1</kbd>–<kbd>8</kbd> öppnar en animation · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> väljer nivå 1 / 2 / 3 / 4 · <kbd>F11</kbd> helskärm</footer>
 </main>
 
 <script>
@@ -150,7 +162,7 @@
   document.addEventListener("keydown", e => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= 6) location.href = document.querySelectorAll(".grid .card")[n - 1].href;
+    if (n >= 1 && n <= 8) location.href = document.querySelectorAll(".grid .card")[n - 1].href;
     if (e.code === "KeyQ") setLevel(1);
     if (e.code === "KeyW") setLevel(2);
     if (e.code === "KeyE") setLevel(3);
