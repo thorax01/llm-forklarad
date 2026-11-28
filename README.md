@@ -7,6 +7,7 @@ nivåer.
 
 | Nr | Fil | Idé |
 |---|---|---|
+| 0 | `00-inledning.html` | Inledning: vad en språkmodell är, och en karta över serien. Börja här. |
 | 1 | `01-nasta-token.html` | Modellen skriver genom att gissa en bit i taget och upprepa. |
 | 2 | `02-tokenisering.html` | Text delas upp i bitar (tokens), och varje bit blir ett tal. |
 | 3 | `03-embeddings.html` | Ord blir punkter i ett rum, och liknande ord hamnar nära varandra. |
@@ -34,6 +35,7 @@ starta, eller stega fram med →.
 
 | Tangent | Gör |
 |---|---|
+| 0 | Öppnar inledningen |
 | 1–8 | Öppnar animation 1–8 |
 | Q / W / E / R | Väljer nivå 1 / 2 / 3 / 4 |
 

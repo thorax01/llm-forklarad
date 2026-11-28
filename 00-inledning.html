@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 0. Vad är en språkmodell?</title>
+<!--
+  Animation 0: Inledning
+  Innehållet för alla fyra nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
+-->
+<style>
+  :root {
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
+  }
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .6rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+
+  /* ---- Inledning ---- */
+  .chat { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .9rem; }
+  .bubble { max-width: 70%; padding: .35rem .9rem; border-radius: .9rem; font-size: 1.2rem; }
+  .bubble.user { align-self: flex-end; background: var(--accent-bg); color: var(--accent-text); border-bottom-right-radius: .2rem; }
+  .bubble.bot { align-self: flex-start; background: var(--neutral); border-bottom-left-radius: .2rem; min-height: 2.3rem; }
+  .bubble small { display: block; font-size: .7rem; opacity: .75; }
+  .w { opacity: 1; transition: opacity .4s, background .4s; border-radius: .2rem; }
+  .w.off { opacity: 0; }
+  .w.mark { background: #dcd7f5; }
+
+  .chainWrap { margin-bottom: .9rem; transition: opacity .5s; }
+  .chainWrap.dim { opacity: .35; }
+  .chain { display: flex; align-items: stretch; gap: .4rem; }
+  .cbox { flex: 1; min-width: 0; background: var(--neutral); border-radius: var(--radius); padding: .35rem .5rem; text-align: center; font-size: 1rem; transition: background .4s, color .4s; display: flex; flex-direction: column; justify-content: center; }
+  .cbox small { display: block; font-size: .7rem; color: var(--text-3); }
+  .cbox .an { font-size: .7rem; color: var(--purple); margin-top: .15rem; }
+  .cbox.on { background: var(--purple); color: #fff; }
+  .cbox.on small, .cbox.on .an { color: #e9e6fb; }
+  .cbox.last.on { background: var(--green); }
+  .carr { align-self: center; color: var(--gray-line); }
+  .loop { font-size: .85rem; color: var(--purple); text-align: right; margin-top: .2rem; }
+
+  .panel { min-height: 9rem; font-size: 1rem; }
+  .flow2 { display: flex; align-items: stretch; gap: .8rem; }
+  .flow2 .st { flex: 1; background: var(--neutral); border-radius: var(--radius); padding: .5rem .8rem; }
+  .flow2 .st b { display: block; color: var(--purple); font-size: 1.1rem; }
+  .flow2 .st span { font-size: .9rem; color: var(--text-2); }
+  .flow2 .ar { align-self: center; color: var(--gray-line); font-size: 1.3rem; }
+  .tiles { display: flex; gap: .8rem; }
+  .tile { flex: 1; background: var(--neutral); border-radius: var(--radius); padding: .5rem .8rem; }
+  .tile b { display: block; font-size: 1.1rem; color: var(--text); }
+  .tile span { font-size: .88rem; color: var(--text-2); }
+  .tile.warn b { color: var(--accent-text); }
+  .note { font-size: .9rem; color: var(--text-3); margin: .45rem 0 0; }
+  .note b { color: var(--purple); }
+
+  .map { display: flex; flex-direction: column; gap: .5rem; }
+  .mrow { display: flex; align-items: stretch; gap: .4rem; }
+  .mrow .mh, .mrow .ma { align-self: center; }
+  .mrow .mh { width: 9rem; font-size: .85rem; font-weight: 600; color: var(--text-3); }
+  .mc { flex: 1; min-width: 0; display: block; background: var(--surface); border: 1px solid var(--border); border-left: .25rem solid var(--purple); border-radius: var(--radius); padding: .25rem .55rem; color: inherit; text-decoration: none; }
+  .mc:hover { background: #f4f2fd; }
+  .mc b { display: block; font-size: .95rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mc b i { font-style: normal; color: var(--purple); margin-right: .3rem; }
+  .mc span { display: block; font-size: .75rem; color: var(--text-3); line-height: 1.3; }
+  .mrow .ma { color: var(--gray-line); }
+  .mrow .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+
+    <div class="chat">
+      <div class="bubble user"><small>Du</small>Vad är huvudstaden i Sverige?</div>
+      <div class="bubble bot" id="bot"></div>
+    </div>
+    <div class="chainWrap" id="chainWrap">
+      <p class="label" id="chainLabel"></p>
+      <div class="chain" id="chain"></div>
+      <p class="loop" id="loop"></p>
+    </div>
+    <div class="panel" id="panel"></div>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p id="manualText"></p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
+</main>
+
+<script>
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig", 4: "Fördjupning" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3", "4"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3", "4"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+  document.body.classList.add("n" + LEVEL);
+
+  // ---------- Data ----------
+  const ANSWER = ["Huvudstaden", " i", " Sverige", " är", " Stockholm", "."];
+  // Animationerna i serien: [nummer, fil, titel, kort rad, vad nivå 4 fördjupar]
+  const ANIM = {
+    1: ["01-nasta-token.html", "Nästa token", "gissa nästa ord, om och om igen", "KV-cache och kontextfönster"],
+    2: ["02-tokenisering.html", "Tokenisering", "text blir bitar som blir tal", "BPE lärs från text"],
+    3: ["03-embeddings.html", "Embeddings", "ord blir platser i ett rum", "räkna med ord"],
+    4: ["04-attention.html", "Attention", "vilka ord som hör ihop", "ett helt transformerblock"],
+    5: ["05-temperatur.html", "Temperatur", "hur djärvt den väljer", "top-k, top-p och entropi"],
+    6: ["06-traning.html", "Träning", "gissa, rättas, justera", "backpropagation och Adam"],
+    7: ["07-fortraning.html", "Förträning", "läsa enorma mängder text", "skalningslagar"],
+    8: ["08-eftertraning.html", "Efterträning", "från textgissare till assistent", "DPO och förstärkning med facit"]
+  };
+  const ROW_WRITE = [2, 3, 4, 1, 5], ROW_LEARN = [6, 7, 8];
+
+  // ---------- Innehåll per nivå ----------
+  // chain: [etikett, animation(er)]; den sista rutan är "nästa ord"
+  const STEP_KINDS = ["chat", "under", "train", "isnt", "map"];
+  const CONTENT = {
+    1: {
+      title: "Vad är en språkmodell?",
+      lead: "Ett program som har lärt sig hur text brukar fortsätta – och som skriver ett ord i taget.",
+      chainLabel: "Det som händer under ytan",
+      chain: [["Din text", "2"], ["Bitar som blir tal", "2"], ["Modellen räknar", "3 · 4"], ["Nästa ord", "1 · 5"]],
+      loop: "↺ ordet läggs till – och allt görs om, tills svaret är klart",
+      steps: ["Du skriver – modellen svarar",
+              "Under ytan: texten blir tal, talen räknas, ut kommer nästa ord – om och om igen",
+              "Kunskapen kommer från träning på enorma mängder text",
+              "Vad en språkmodell inte är",
+              "Karta över serien"],
+      manual: "En språkmodell är ett program som har läst enormt mycket text och lärt sig hur text brukar fortsätta. Den svarar genom att gissa ett ord i taget, om och om igen. Förenkling att nämna: varje del förklaras i en egen animation – här ser vi bara helheten."
+    },
+    2: {
+      title: "Vad är en språkmodell?",
+      lead: "En modell som räknar fram sannolikheter för nästa token – och skriver en token i taget.",
+      chainLabel: "Det som händer under ytan",
+      chain: [["Text", ""], ["Tokens", "2"], ["Modellens lager", "3 · 4"], ["Sannolikheter", "1"], ["Nästa token", "5"]],
+      loop: "↺ token läggs till texten – och allt körs igen",
+      steps: ["Du skriver – modellen svarar",
+              "Under ytan: text blir tokens, modellen räknar fram sannolikheter, en token väljs – om och om igen",
+              "Kunskapen kommer från träning: förträning och efterträning",
+              "Vad en språkmodell inte är",
+              "Karta över serien"],
+      manual: "Texten delas i tokens som blir tal, modellen räknar fram en sannolikhet för varje möjlig nästa token, och en väljs – om och om igen. Kunskapen kommer från förträning på stora mängder text och efterträning till assistent. Förenkling att nämna: detaljerna kommer i animation 1–8."
+    },
+    3: {
+      title: "Vad är en stor språkmodell?",
+      lead: "En transformer som autoregressivt förutsäger nästa token, med inlärda parametrar.",
+      chainLabel: "En framåtpassning per token",
+      chain: [["Text", ""], ["Tokens", "2"], ["Embeddings", "3"], ["Transformerblock × N", "4"], ["Softmax", "1"], ["Nästa token", "5"]],
+      loop: "↺ autoregressivt: varje ny token blir en del av indata",
+      steps: ["Du skriver – modellen svarar",
+              "Under ytan: tokens → embeddings → transformerblock → softmax → nästa token",
+              "Parametrarna lärs genom träning på nästa-token-målet",
+              "Vad en språkmodell inte är",
+              "Karta över serien"],
+      manual: "En LLM är en transformer som autoregressivt förutsäger nästa token; parametrarna (vikterna) är inlärda genom gradientnedstigning på nästa-token-målet. Den har ingen separat kunskapsdatabas – kunskapen finns utsmetad i vikterna, och den ser bara det som ryms i kontextfönstret. Förenkling att nämna: varje steg i kedjan har sin egen animation."
+    },
+    4: {
+      title: "En LLM under huven",
+      lead: "Samma enkla slinga – en framåtpassning per token – men i enorm skala.",
+      chainLabel: "Uppbyggnad – en framåtpassning per token",
+      chain: [["Text", ""], ["Tokens", "2"], ["Embedding-tabell", "3"], ["Transformerblock × N<small>attention + feed-forward · KV-cache</small>", "4 · 1"], ["Utdatalager + softmax", "1"], ["Nästa token", "5"]],
+      loop: "↺ autoregressivt – med KV-cache räknas bara den nya token varje varv",
+      steps: ["Du skriver – modellen svarar",
+              "Uppbyggnad: embedding-tabell → transformerblock × N → utdatalager → softmax",
+              "Träningen i stor skala: förträning och efterträning",
+              "Vad en språkmodell inte är",
+              "Karta över serien – och vad nivå 4 fördjupar"],
+      manual: "Under huven är det samma enkla slinga – en framåtpassning per token – men i enorm skala, och med optimeringar som KV-cache. Skalan förklarar både förmågan och kostnaden. Förenkling att nämna: siffrorna är storleksordningar och varierar mycket mellan modeller."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  const STEPS = C.steps;
+  const $ = id => document.getElementById(id);
+  $("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  $("back").href = HOME;
+  $("title").textContent = C.title;
+  $("lead").textContent = C.lead;
+  $("manualText").textContent = C.manual;
+  $("chainLabel").textContent = C.chainLabel;
+  $("loop").textContent = C.loop;
+
+  const AUTO_DELAY = 3800;
+  let speed = 1;
+
+  // ---------- Ritning ----------
+  function drawChain(kind) {
+    const n = C.chain.length;
+    $("chain").innerHTML = C.chain.map(([lab, an], k) =>
+      `<div class="cbox${k === n - 1 ? " last" : ""}" data-k="${k}">${lab}${an ? `<span class="an">animation ${an}</span>` : ""}</div>`)
+      .join('<span class="carr">→</span>');
+    $("chainWrap").classList.toggle("dim", kind !== "under" && kind !== "chat");
+    if (kind === "under") {
+      // rutorna tänds en i taget
+      const boxes = [...document.querySelectorAll(".cbox")];
+      void $("chain").offsetWidth; // tvinga omritning så att övergången syns
+      boxes.forEach((b, k) => { b.style.transitionDelay = (k * 0.45 * speed) + "s"; b.classList.add("on"); });
+    }
+  }
+
+  function drawBot(kind) {
+    const words = ANSWER.map(t => LEVEL === 1 ? t : t);
+    $("bot").innerHTML = `<small>Modellen</small>` + words.map((w, k) => `<span class="w${kind === "under" ? " off" : ""}" data-k="${k}">${w}</span>`).join("");
+    if (kind === "under") {
+      // svaret byggs ord för ord, efter att kedjan har gått ett varv
+      const ws = [...document.querySelectorAll("#bot .w")];
+      void $("bot").offsetWidth;
+      const start = C.chain.length * 0.45;
+      ws.forEach((w, k) => { w.style.transitionDelay = ((start + k * 0.35) * speed) + "s"; w.classList.remove("off"); });
+    }
+  }
+
+  const tiles = arr => `<div class="tiles">${arr.map(([b, t, cls]) => `<div class="tile${cls ? " " + cls : ""}"><b>${b}</b><span>${t}</span></div>`).join("")}</div>`;
+
+  function drawPanel(kind) {
+    const P = $("panel");
+    const W = LEVEL === 1 ? "ord" : "token";
+    if (kind === "chat") P.innerHTML = `<p>Det ser ut som ett samtal. Men modellen skriver inte hela svaret på en gång – den gissar <b>${LEVEL === 1 ? "ett ord" : "en token"} i taget</b>, och varje gissning bygger på allt som står före.</p>` +
+      `<p class="note">${LEVEL === 1 ? "Det är samma sak som när mobilen föreslår nästa ord – fast enormt mycket bättre." : "Samma princip som ordförslag i mobilen – men med en modell som har miljarder parametrar."}</p>`;
+    else if (kind === "under") {
+      if (LEVEL === 4) P.innerHTML = tiles([["Miljarder–biljoner", "parametrar (vikter) i nätet"], ["100 000+ tokens", "får plats i kontextfönstret"], ["Tusentals", "tal i varje embedding-vektor"]]) +
+        `<p class="note">Storleksordningar – de varierar mycket mellan modeller. Varje varv i slingan ger <b>en</b> token.</p>`;
+      else P.innerHTML = `<p>${LEVEL === 1 ? "Texten görs om till tal, modellen räknar på talen, och ut kommer det ord som är troligast att komma härnäst. Ordet läggs till, och allt görs om." :
+        LEVEL === 2 ? "Texten blir tokens och tal. Modellens lager räknar fram en sannolikhet för varje möjlig nästa token, en väljs, läggs till – och allt körs igen." :
+        "Varje token slår upp en vektor, vektorerna passerar transformerblocken där attention blandar in sammanhanget, och softmax ger en fördelning över hela vokabulären. En token samplas och läggs till."}</p>` +
+        `<p class="note">Etiketterna under rutorna visar vilken animation som förklarar den delen.</p>`;
+    }
+    else if (kind === "train") P.innerHTML = `<div class="flow2">` +
+      `<div class="st"><b>${LEVEL === 1 ? "Först: läsa" : "Förträning"}</b><span>${LEVEL === 1 ? "Den läser enorma mängder text och övar på att gissa nästa ord." :
+        LEVEL === 4 ? "Nästa-token-gissning på över 10 biljoner tokens (ungefär), i veckor–månader." : "Gissar nästa token i enorma mängder text och rättas varje gång."} (animation 6–7)</span></div>` +
+      `<span class="ar">→</span>` +
+      `<div class="st"><b>${LEVEL === 1 ? "Sedan: lära sig svara" : "Efterträning"}</b><span>${LEVEL === 1 ? "Den får exempel på bra svar och lär sig av vad människor föredrar." :
+        "Finjustering på exempel och återkoppling från människor gör den till en assistent."} (animation 8)</span></div></div>` +
+      `<p class="note">${LEVEL >= 3 ? "Det som lärs är <b>parametrarna</b>: talen i nätet justeras en liten bit i taget med gradientnedstigning (animation 6)." :
+        "Ingen har skrivit in regler – allt den kan har den lärt sig genom att öva på text."}</p>`;
+    else if (kind === "isnt") {
+      const base = [["Ingen databas", LEVEL >= 3 ? "Den slår inte upp svar – kunskapen finns utsmetad i vikterna." : "Den slår inte upp svaret någonstans – den räknar fram det."],
+                    ["Ingen människa", "Den har inga avsikter eller känslor. Den räknar fram text som låter rimlig."],
+                    ["Inte alltid rätt", "Den gissar det troliga, inte det sanna. Den kan låta säker men ha fel – och till och med hitta på källor.", "warn"]];
+      if (LEVEL >= 3) base.push(["Begränsat minne", "Den ser bara det som ryms i kontextfönstret – och minns inget mellan samtal utan hjälp."]);
+      P.innerHTML = tiles(base);
+    }
+    else if (kind === "map") {
+      const mc = n => { const a = ANIM[n]; return `<a class="mc" href="${a[0]}?niva=${LEVEL}"><b><i>${n}</i>${a[1]}</b><span>${LEVEL === 4 ? "nivå 4: " + a[3] : a[2]}</span></a>`; };
+      P.innerHTML = `<div class="map"><div class="mrow"><span class="mh">Så skriver modellen</span>${ROW_WRITE.map(mc).join('<span class="ma">→</span>')}</div>` +
+        `<div class="mrow"><span class="mh">Så lär den sig</span>${ROW_LEARN.map(mc).join('<span class="ma">→</span>')}<span class="spacer"></span><span class="spacer"></span></div></div>` +
+        `<p class="note">Rutorna är länkar. Ordningen här är den logiska; på startsidan är de numrerade 1–8.</p>`;
+    }
+  }
+
+  function render() {
+    const kind = STEP_KINDS[S.i];
+    $("ph").textContent = (S.i + 1) + ". " + STEPS[S.i];
+    drawChain(kind);
+    drawBot(kind);
+    drawPanel(kind);
+  }
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  const fresh = () => ({ i: 0 });
+  let S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const bk = $("bk");
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    S.i++;
+    if (S.i >= STEPS.length) S = fresh(); // börja om
+    render();
+    updateButtons();
+  }
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false); // backa = man vill förklara, så animationen pausas
+    render();
+    updateButtons();
+  }
+  function updateButtons() { bk.disabled = hist.length === 0; }
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
+  }
+  let started = false;
+  function setRunning(on) {
+    running = on;
+    const pp = $("pp");
+    if (on && !started) { started = true; pp.classList.remove("primary"); }
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+  function togglePlay() { setRunning(!running); }
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop();
+  }
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  $("nx").onclick = () => { step(); loop(); };
+  $("pp").onclick = togglePlay;
+  bk.onclick = back;
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = $("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
+  });
+
+  render();
+  updateButtons();
+</script>
+</body>
+</html>

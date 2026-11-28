@@ -372,3 +372,23 @@ vad, varför, vilken fil.
   svaret grönt, inte det troligaste. (`08-eftertraning.html`)
 - **Nivå 3, steg 5, nämner att modeller fortfarande kan hallucinera**, som
   en kort ärlig reservation. (`08-eftertraning.html`)
+
+## Animation 0 – Inledning
+
+- **Inledningen fick filnamnet `00-inledning.html`** och de andra filerna
+  behöll sina nummer. Att byta nummer på befintliga filer skulle bryta länkar
+  och göra historiken svårare att följa. Kartan i steg 5 visar i stället den
+  logiska ordningen: 2 → 3 → 4 → 1 → 5 och 6 → 7 → 8. (`00-inledning.html`)
+- **På startsidan ligger inledningen som ett brett grönt kort, "Börja här"**,
+  ovanför de åtta korten, med tangenten 0. Grönt för att skilja det från
+  animationerna. Rubrik, ingress och kort blev lite mindre för att allt
+  fortfarande ska rymmas. (`index.html`)
+- **Inga uträknade siffror i inledningen.** Storleksordningarna på nivå 4
+  (miljarder–biljoner parametrar, 100 000+ tokens i kontextfönstret, över
+  10 biljoner träningstokens) står som ungefärliga. (`00-inledning.html`)
+- **Kedjan i steg 2 tänds ruta för ruta och svaret byggs ord för ord** med
+  CSS-fördröjningar. Texten finns hela tiden i sidan, så ögonblicksbilder och
+  backning påverkas inte. Varje ruta har en etikett med numret på den
+  animation som förklarar den delen. (`00-inledning.html`)
+- **Steg 4 har en fjärde ruta på nivå 3–4 ("Begränsat minne")**, för att få
+  med kontextfönstret, som SPEC kräver. (`00-inledning.html`)
