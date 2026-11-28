@@ -1,0 +1,86 @@
+# LLM förklarad
+
+Sex korta animationer som förklarar, en sak i taget, hur en stor
+språkmodell (LLM) som ChatGPT eller Claude skriver text. De är gjorda för att
+visas på en stor skärm medan någon pratar, och varje animation finns på tre
+nivåer.
+
+| Nr | Fil | Idé |
+|---|---|---|
+| 1 | `01-nasta-token.html` | Modellen skriver genom att gissa en bit i taget och upprepa. |
+| 2 | `02-tokenisering.html` | Text delas upp i bitar (tokens), och varje bit blir ett tal. |
+| 3 | `03-embeddings.html` | Ord blir punkter i ett rum, och liknande ord hamnar nära varandra. |
+| 4 | `04-attention.html` | För att förstå ett ord tittar modellen på orden före. |
+| 5 | `05-temperatur.html` | Ett reglage styr hur djärvt modellen väljer ord. |
+| 6 | `06-traning.html` | Modellen lär sig genom att gissa, jämföra med facit och justera. |
+
+Allt är ren HTML, CSS och JavaScript i fristående filer. Det behövs ingen
+installation och ingen internetuppkoppling.
+
+## Starta
+
+1. Dubbelklicka på `index.html`. Den öppnas i webbläsaren.
+2. Tryck **F11** för helskärm.
+3. Välj nivå och klicka på en animation (eller tryck 1–6).
+
+Animationerna öppnas pausade på första steget. Tryck mellanslag för att
+starta, eller stega fram med →.
+
+## Tangenter
+
+**Startsidan**
+
+| Tangent | Gör |
+|---|---|
+| 1–6 | Öppnar animation 1–6 |
+| Q / W / E | Väljer nivå 1 / 2 / 3 |
+
+**I en animation**
+
+| Tangent | Gör |
+|---|---|
+| Mellanslag | Starta / pausa |
+| → | Nästa steg |
+| ← | Föregående steg (pausar) |
+| M | Visa / dölj talarmanualen |
+| Esc | Tillbaka till startsidan |
+
+Knapparna gör samma sak. Hastigheten (Långsam / Normal / Snabb) väljs uppe
+till höger. Efter sista steget börjar animationen om. Med Föregående kan man
+backa hela vägen till början. I animation 5 kan reglaget också dras med
+musen.
+
+## Nivåer
+
+| Nivå | Namn | För vem |
+|---|---|---|
+| 1 | Nybörjare | Vet ingenting om AI. Vardagliga ord, inga fackuttryck. |
+| 2 | Viss kunskap | Har använt ChatGPT eller Claude. Några fackord förklaras. |
+| 3 | Kunnig | Vet en del om AI. Visar mekanismen och siffrorna. |
+
+- Nivån väljs på startsidan och följer med i länkarna som `?niva=1`, `2`
+  eller `3`. Man kan alltså också öppna t.ex. `04-attention.html?niva=3`
+  direkt.
+- Senast valda nivå sparas i webbläsaren och används nästa gång. Utan sparad
+  nivå blir det nivå 1.
+- Varje animation visar samma idé på alla nivåer. En högre nivå visar mer
+  exakt och mer detaljerat, inte fler idéer.
+- Varje nivå har en egen talarmanual (tangenten M) med vad publiken ska
+  förstå och vilken förenkling som bör nämnas.
+
+Siffror som ser uträknade ut (sannolikheter, softmax, likhet, attention,
+förlust) räknas verkligen ut i koden. Exempeldata som ord-ID:n och
+tokenuppdelningar är påhittade men rimliga. Det står i talarmanualen.
+
+## Övriga filer
+
+- `SPEC.md` – vad varje animation ska visa på varje nivå.
+- `CLAUDE.md` – regler för ram, stil och kontroller.
+- `BESLUT.md` – beslut som togs där SPEC.md inte räckte.
+- `tools/` – testskript (inte en del av presentationen). Kräver Python 3
+  och Chrome, Chromium eller Edge:
+  - `python tools/shot.py alla` tar skärmbilder i 1920×1080 och 2560×1440
+    och letar efter konsolfel och scroll. Bilderna hamnar i
+    `tools/screenshots/`.
+  - `python tools/check.py alla` provar knappar, tangenter, loop och
+    backning på alla nivåer.

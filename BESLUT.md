@@ -221,5 +221,3 @@ vad, varför, vilken fil.
   - Talarmanualen ryms inte alltid utan scroll när den är öppen på nivå 3
     (CLAUDE.md undantar talarmanualen från kravet).
   - Testerna körs i Edge (Chromium). Firefox och Safari har inte provats.
-    Reglaget i animation 5 har egen stil för Chromium och Firefox, men inte
-    för Safari (där syns standardreglaget).
