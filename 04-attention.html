@@ -132,6 +132,40 @@
   .hm .cl { text-align: center; color: var(--text-2); font-size: .68rem; overflow: hidden; }
   .hm .rowsel { font-weight: 700; color: var(--accent-text); }
   .small { font-size: .85rem; color: var(--text-3); margin: .3rem 0 0; }
+
+  /* Nivå 4: ett helt transformerblock */
+  #l4 { display: none; }
+  .n4 #l4 { display: block; }
+  .n4 #stage { display: none; }
+  .l4sent { display: flex; gap: .4rem; font-size: 1.4rem; margin-bottom: .8rem; }
+  .l4sent span { background: var(--neutral); border-radius: var(--radius); padding: .05rem .55rem; }
+  .l4sent span.sel { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+  .l4grid { display: grid; grid-template-columns: auto 1fr; gap: 2rem; align-items: start; }
+  .heads4 { display: flex; gap: 1.2rem; }
+  .hm4 { display: grid; grid-template-columns: auto repeat(5, 1.9rem); gap: .1rem; font-size: .7rem; align-items: center; }
+  .hm4 .cell { height: 1.5rem; border-radius: .15rem; display: flex; align-items: center; justify-content: center; font-family: ui-monospace, Consolas, monospace; font-size: .62rem; }
+  .hm4 .cell.mask { background: var(--neutral); color: var(--gray-node); }
+  .hm4 .rl { text-align: right; padding-right: .3rem; color: var(--text-2); }
+  .hm4 .rl.sel { font-weight: 700; color: var(--accent-text); }
+  .hm4 .cl { text-align: center; color: var(--text-3); font-size: .6rem; overflow: hidden; }
+  .pipe { display: flex; flex-direction: column; gap: .25rem; }
+  .vr { display: flex; align-items: center; gap: .7rem; transition: opacity .5s; }
+  .vr.off { opacity: 0; }
+  .vr.cur .vl { color: var(--purple); font-weight: 600; }
+  .vr.done .vl b { color: var(--green); }
+  .vl { width: 11.5rem; font-size: .9rem; color: var(--text-2); text-align: right; }
+  .vb { display: flex; gap: .15rem; align-items: center; height: 2.2rem; }
+  .vb i { display: block; width: .55rem; position: relative; height: 2.2rem; }
+  .vb i::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--border); }
+  .vb i b { position: absolute; left: 0; right: 0; background: var(--purple); border-radius: .1rem; }
+  .vb i b.neg { background: var(--gray-node); }
+  .vb.wide i { width: .4rem; }
+  .vn { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; color: var(--text-2); white-space: nowrap; }
+  .vn.wide { font-size: .7rem; }
+  .stack { display: flex; gap: .3rem; align-items: center; margin-top: .6rem; font-size: .95rem; color: var(--text-2); }
+  .stack span { width: 1.6rem; height: 1.6rem; border-radius: .25rem; background: var(--purple-light); display: inline-block; }
+  .stack span.one { background: var(--purple); }
+  .note4 { font-size: .95rem; color: var(--text-2); margin: .6rem 0 0; min-height: 1.5em; }
 </style>
 </head>
 <body>
@@ -157,6 +191,20 @@
     </div>
     <p id="ph"></p>
 
+    <div id="l4">
+      <div class="l4sent" id="l4sent"></div>
+      <div class="l4grid">
+        <div>
+          <p class="label">Två attention-huvuden (rad = token som frågar)</p>
+          <div class="heads4" id="heads4"></div>
+        </div>
+        <div>
+          <p class="label">Vektorn för ”fil” genom blocket (d = 4)</p>
+          <div class="pipe" id="pipe"></div>
+        </div>
+      </div>
+      <p class="note4" id="note4"></p>
+    </div>
     <div id="stage">
       <div id="single">
         <div class="sentRow" id="mainRow"><svg class="arcs"></svg><div class="words"></div></div>
@@ -264,8 +312,57 @@
         ["Hela matrisen – för alla tokens på en gång", { s: 2, qkv: true, calc: "weights", heat: true, arcs: true, pct: true }]
       ],
       manual: "Skalad dot-product attention: frågan (Q) från en token jämförs med nycklarna (K) från tidigare tokens, och softmax ger vikter för att blanda värdena (V). Den kausala masken gör att modellen bara kan se bakåt, vilket krävs för att gissa nästa token. Alla poäng, vikter och utdata här är uträknade. Förenkling att nämna: små vektorer (d = 4) med handvalda värden, ett enda huvud, och inga positionskodningar."
+    },
+    4: {
+      title: "Ett helt transformerblock",
+      lead: "Attention blandar information mellan tokens, feed-forward bearbetar varje token – med genvägar runt båda.",
+      steps: [
+        ["Två huvuden räknar attention var för sig", { upto: 3 }],
+        ["Huvudenas utdata slås ihop och projiceras (W_O)", { upto: 5 }],
+        ["Residualkoppling: det ursprungliga läggs till", { upto: 6 }],
+        ["Feed-forward: varje token bearbetas för sig", { upto: 8 }],
+        ["Ny residualkoppling – utdata från blocket", { upto: 9 }],
+        ["Samma block upprepas många gånger", { upto: 9, stack: true }]
+      ],
+      manual: "Ett transformerblock består av attention (som blandar information mellan tokens) och feed-forward (som bearbetar varje token för sig), med residualkopplingar runt båda så att informationen kan flöda genom många lager. Alla vikter, utdata och summor här är uträknade från små handvalda vektorer och matriser. Förenkling att nämna: d = 4 och två huvuden, och lagernormalisering och positionskodning visas inte."
     }
   };
+
+  // ---------- Nivå 4: ett litet transformerblock för mening 2 (allt nedan räknas ut) ----------
+  const T4 = ["Bilen", "bytte", "fil", "på", "motorvägen"], SEL4 = 2;
+  // Två huvuden, d_k = 2. Huvud 1 letar efter verbet, huvud 2 efter subjektet (handvalt).
+  const H4 = [
+    { name: "Huvud 1", Q: [[0.3, 0.8], [1.1, 0.2], [1.6, 0.2], [0.4, 0.9], [0.6, 0.7]],
+      K: [[0.2, 1.0], [1.5, 0.1], [0.4, 0.3], [0.3, 0.2], [0.8, 0.6]],
+      V: [[0.1, 0.6], [0.9, -0.3], [0.2, 0.4], [-0.2, 0.1], [0.5, 0.5]] },
+    { name: "Huvud 2", Q: [[0.9, 0.4], [0.5, 1.2], [0.2, 1.7], [0.7, 0.3], [0.3, 0.9]],
+      K: [[0.3, 1.6], [0.9, 0.2], [0.2, 0.5], [0.1, 0.3], [0.5, 0.4]],
+      V: [[0.8, 0.2], [-0.1, 0.5], [0.3, -0.2], [0.0, 0.3], [0.4, 0.6]] }
+  ];
+  const X_FIL = [0.4, -0.2, 0.7, 0.1];                       // "fil" in i blocket
+  const W_O = [[0.8, 0.1, 0.0, 0.2], [0.0, 0.7, 0.3, 0.0], [0.2, 0.0, 0.9, 0.1], [0.1, 0.3, 0.0, 0.6]];
+  // Feed-forward 4 → 8 → 4 med fasta påhittade vikter (från ett fast frö)
+  function prng(a) { return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
+  const rnd = prng(7), w = () => Math.round((rnd() * 2 - 1) * 60) / 100;
+  const W1 = Array.from({ length: 4 }, () => Array.from({ length: 8 }, w));
+  const B1 = Array.from({ length: 8 }, () => Math.round((rnd() * 0.4 - 0.1) * 100) / 100);
+  const W2 = Array.from({ length: 8 }, () => Array.from({ length: 4 }, w));
+  const smx = xs => { const m = Math.max(...xs), e = xs.map(x => Math.exp(x - m)), Z = e.reduce((a, b) => a + b, 0); return e.map(x => x / Z); };
+  const dot4 = (a, b) => a.reduce((t, x, i) => t + x * b[i], 0);
+  const vecMat = (v, M) => M[0].map((_, j) => v.reduce((t, x, i) => t + x * M[i][j], 0));
+  const add = (a, b) => a.map((x, i) => x + b[i]);
+  const HW = H4.map(h => h.Q.map((q, i) => {                  // vikter med kausal mask
+    const sc = h.K.slice(0, i + 1).map(k => dot4(q, k) / Math.sqrt(2));
+    const ws = smx(sc);
+    return T4.map((_, j) => j <= i ? ws[j] : null);
+  }));
+  const HOUT = H4.map((h, hi) => [0, 1].map(c => HW[hi][SEL4].reduce((t, wt, j) => t + (wt || 0) * h.V[j][c], 0)));
+  const CONCAT = [...HOUT[0], ...HOUT[1]];
+  const ATT = vecMat(CONCAT, W_O);
+  const RES1 = add(X_FIL, ATT);
+  const HID = add(vecMat(RES1, W1), B1).map(x => Math.max(0, x)); // ReLU
+  const FFN = vecMat(HID, W2);
+  const OUT4 = add(RES1, FFN);
   const C = CONTENT[LEVEL];
   const STEPS = C.steps;
   const $ = id => document.getElementById(id);
@@ -384,7 +481,58 @@
     return h + `</div><p class="small">Grå = maskerad (framtid). Varje rad summerar till 100.</p>`;
   }
 
+  function vbars(v, max, wide) {
+    return `<span class="vb${wide ? " wide" : ""}">` + v.map(x => {
+      const hgt = Math.min(1, Math.abs(x) / max) * 1.05;
+      return `<i><b class="${x < 0 ? "neg" : ""}" style="height:${hgt}rem;${x >= 0 ? `bottom:50%` : `top:50%`}"></b></i>`;
+    }).join("") + "</span>";
+  }
+  function render4() {
+    const [text, v] = STEPS[S.i];
+    $("ph").textContent = (S.i + 1) + ". " + text;
+    $("l4sent").innerHTML = T4.map((t, i) => `<span class="${i === SEL4 ? "sel" : ""}">${t}</span>`).join("");
+    $("heads4").innerHTML = H4.map((h, hi) => {
+      let g = `<div><p class="label">${h.name}</p><div class="hm4"><span></span>` + T4.map(t => `<span class="cl">${t.slice(0, 4)}</span>`).join("");
+      HW[hi].forEach((row, i) => {
+        g += `<span class="rl${i === SEL4 ? " sel" : ""}">${T4[i]}</span>`;
+        row.forEach(x => {
+          g += x == null ? `<span class="cell mask">–</span>` :
+            `<span class="cell" style="background:rgba(90,75,216,${(0.08 + x * 0.92).toFixed(2)});color:${x > 0.45 ? "#fff" : "var(--text)"}">${Math.round(x * 100)}</span>`;
+        });
+      });
+      return g + "</div></div>";
+    }).join("");
+    const nm = x => (x < 0 ? "−" : "") + Math.abs(x).toFixed(2).replace(".", ",");
+    const rows = [
+      ["x – ”fil” in i blocket", X_FIL],
+      ["huvud 1: viktad summa av V", HOUT[0]],
+      ["huvud 2: viktad summa av V", HOUT[1]],
+      ["ihop (konkatenering)", CONCAT],
+      ["attention = ihop · W<sub>O</sub>", ATT],
+      ["x + attention", RES1],
+      ["dolt lager: ReLU(·W<sub>1</sub> + b)", HID],
+      ["feed-forward = dolt · W<sub>2</sub>", FFN],
+      ["<b>utdata</b> = x + att. + ff", OUT4]
+    ];
+    const max = Math.max(...rows.flatMap(r => r[1].map(Math.abs)));
+    const prevUpto = S.i > 0 ? STEPS[S.i - 1][1].upto : 0;
+    $("pipe").innerHTML = rows.map(([lab, vec], k) =>
+      `<div class="vr${k >= v.upto ? " off" : ""}${k < v.upto && k >= prevUpto && !v.stack ? " cur" : ""}${k === 8 ? " done" : ""}"><span class="vl">${lab}</span>${vbars(vec, max, vec.length > 4)}` +
+      `<span class="vn${vec.length > 4 ? " wide" : ""}">[${vec.map(x => vec.length > 4 ? (x < 0 ? "−" : "") + Math.abs(x).toFixed(1).replace(".", ",") : nm(x)).join(vec.length > 4 ? " " : "  ")}]</span></div>`).join("");
+    const w1 = Math.round(HW[0][SEL4][1] * 100), w2 = Math.round(HW[1][SEL4][0] * 100);
+    const notes = [
+      `Huvud 1 lägger ${w1} % på ”bytte”, huvud 2 lägger ${w2} % på ”Bilen”. Varje huvud blandar sina V-vektorer med sina vikter.`,
+      "De två huvudenas resultat (2 + 2 tal) ställs bredvid varandra och blandas ihop med matrisen W<sub>O</sub>.",
+      "Residualkopplingen lägger tillbaka den ursprungliga vektorn – blocket lägger till information i stället för att ersätta den.",
+      "Feed-forward är ett litet nät som körs på varje token för sig: 4 → 8 → 4, med ReLU (negativa tal blir 0).",
+      "Efter en ny residualkoppling är vektorn för ”fil” klar – nu med information från ”Bilen” och ”bytte”.",
+      ""
+    ];
+    $("note4").innerHTML = v.stack ? `<span class="stack"><span class="one"></span><span></span><span></span><span></span><span></span><span></span> … Detta är ETT block – en modell staplar 30–100+.</span>` : notes[S.i];
+  }
+
   function render() {
+    if (LEVEL === 4) return render4();
     const [text, v] = STEPS[S.i];
     $("ph").textContent = (S.i + 1) + ". " + text;
     const sent = v.s === 1 ? S1 : S2;

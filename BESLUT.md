@@ -276,3 +276,17 @@ vad, varför, vilken fil.
   drottning − kung, uträknad. (`03-embeddings.html`)
 - **Personer och djur har två av de dämpade gruppfärgerna** från nivå 1–3.
   (`03-embeddings.html`)
+
+### Animation 4 – ett helt transformerblock
+
+- **Två huvuden med d_k = 2 och handvalda Q, K och V för alla fem tokens.**
+  Huvud 1 lägger mest vikt på "bytte" (64 %), huvud 2 på "Bilen" (68 %), som
+  huvudena på nivå 2. Värmekartorna, utdata, W_O, residualkopplingarna och
+  feed-forward räknas i koden. (`04-attention.html`)
+- **W_O och x för "fil" är handvalda. Feed-forward-vikterna (4 → 8 → 4) är
+  fasta påhittade tal från ett frö** (enkel linjär kongruensgenerator), och
+  talarmanualen säger att värdena är handvalda. (`04-attention.html`)
+- **Vektorerna visas som små staplar plus tal.** Det dolda lagret med 8 tal
+  visas med en decimal för att få plats. (`04-attention.html`)
+- **Sista steget visar sex rutor** (en markerad) som symbol för att blocket
+  staplas många gånger. (`04-attention.html`)
