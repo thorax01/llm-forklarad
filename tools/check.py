@@ -48,6 +48,9 @@ def check(b, rel, niva):
         key(c, "ArrowRight", "ArrowRight", 39)
         time.sleep(0.12)
         s = js(SIG)
+        if s != sig0 and js("document.getElementById('ph').textContent") == sig0.split(chr(10))[0]:
+            time.sleep(1.2)  # samma steg som start: låt övergångar (t.ex. reglaget) bli klara
+            s = js(SIG)
         texts.append(js("document.getElementById('ph').textContent"))
         if s == sig0:
             L = n
@@ -61,14 +64,14 @@ def check(b, rel, niva):
     while not js("document.getElementById('bk').disabled") and backs < 1000:
         key(c, "ArrowLeft", "ArrowLeft", 37); time.sleep(0.08); backs += 1
     ok(backs == L + 2, f"backade {backs} steg, väntade {L + 2}")
-    time.sleep(0.3)
+    time.sleep(1.3)
     ok(js(SIG) == sig0, "efter backning till början är tillståndet inte som vid start")
 
     # knappar
     js("document.getElementById('nx').click()"); time.sleep(0.2)
     ok(js(SIG) != sig0 or L == 1, "Nästa steg-knappen gör inget")
     ok(not js("document.getElementById('bk').disabled"), "Föregående gråad efter ett steg")
-    js("document.getElementById('bk').click()"); time.sleep(0.3)
+    js("document.getElementById('bk').click()"); time.sleep(1.3)
     ok(js(SIG) == sig0, "Föregående-knappen backar inte")
 
     # mellanslag: start och autoläge

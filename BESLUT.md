@@ -138,3 +138,36 @@ vad, varför, vilken fil.
   Q/K/V visas som små staplar under varje token. (`04-attention.html`)
 - **Maskerade rutor är enfärgat grå** i stället för randiga, eftersom
   CLAUDE.md förbjuder gradienter. (`04-attention.html`)
+
+## Animation 5 – Temperatur
+
+- **Nivå 1 har fyra steg (0,2 / 0,7 / 1,5 / 2,0) med namnen Förutsägbar,
+  Lagom, Kreativ och Vild**, eftersom SPEC ger fyra namn och "ett steg per
+  läge". Nivå 2 har alla fem lägen. Nivå 3 har sju steg: T → 0 (greedy),
+  de fem lägena och till sist T = 2,0 med top-p. (`05-temperatur.html`)
+- **Slumpfröna är valda så att visningen blir representativ:** frö 176 för
+  de fem fortsättningarna och frö 4 för de tio prickarna. Jag sökte bland
+  fröna efter ett där låg temperatur ger "mattan" fem gånger och hög
+  temperatur ger några udda ord. Dragningarna är äkta dragningar ur
+  fördelningen, och samma slumptal används för alla temperaturer, så att
+  det bara är fördelningen som ändras. (`05-temperatur.html`)
+- **Dragningen går från minst trolig till mest trolig token** (inverterad
+  fördelningsfunktion i den ordningen). Det är lika korrekt som den vanliga
+  ordningen men gör att samma slumptal ger "mattan" vid låg temperatur och
+  udda ord vid hög. (`05-temperatur.html`)
+- **Fortsättningarna börjar alltid med det dragna ordet.** Koden tar först en
+  text från SPEC:s lista för temperaturläget som börjar med ordet, sedan från
+  de andra listorna, och annars ordet plus en kort fast avslutning (t.ex.
+  "taket!"). (`05-temperatur.html`)
+- **De nio kandidaterna har egna logits**, där de fem första är desamma som i
+  animation 1 (runda 1). Fördelningen räknas bara över de nio.
+  (`05-temperatur.html`)
+- **De tio prickarna visas som gröna punkter på raden för det ord som
+  drogs**, i stället för på en egen rad. (nivå 2–3, `05-temperatur.html`)
+- **Reglaget är `input type=range` med egen stil** (stor lila tumme). Det
+  fångar inte piltangenterna, så ← / → byter fortfarande steg. Att dra i
+  reglaget eller kryssa i top-p ändrar det aktuella tillståndet, som också
+  sparas i ögonblicksbilderna. (`05-temperatur.html`)
+- **Reglaget glider mjukt mellan lägena** när man stegar (värdet uppdateras
+  ruta för ruta med requestAnimationFrame; inga CSS-övergångar startas så).
+  (`05-temperatur.html`)

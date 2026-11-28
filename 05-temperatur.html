@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 5. Temperatur</title>
+<!--
+  Animation 5: Temperatur
+  Innehållet för alla tre nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
+-->
+<style>
+  :root {
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
+  }
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .6rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+
+  /* ---- Temperatur ---- */
+  .prompt { font-size: 1.7rem; margin: 0 0 .5rem; }
+  .prompt span { color: var(--gray-node); }
+  #stage { display: flex; gap: 2rem; align-items: flex-start; }
+  #left { flex: 1; min-width: 0; }
+  #right { width: 21rem; flex: none; }
+
+  .br { display: flex; align-items: center; gap: .6rem; font-size: 1rem; margin: .18rem 0; transition: opacity .4s; }
+  .br .n { width: 7.5rem; text-align: right; color: var(--text-2); white-space: nowrap; }
+  .br .z { width: 3rem; text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; color: var(--text-3); }
+  .br .t { flex: 1; height: 1rem; background: var(--neutral); border-radius: .25rem; overflow: hidden; position: relative; }
+  .br .f { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--purple); transition: width .3s; }
+  .br .p { width: 3.6rem; font-size: .95rem; color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
+  .br .d { width: 6.2rem; display: flex; gap: .12rem; flex-wrap: nowrap; }
+  .br .d i { display: block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--green); }
+  .br.top1 .n { color: var(--text); font-weight: 600; }
+  .br.out { opacity: .3; }
+  .n1 .br .z, .n2 .br .z, .n1 .br .p, .n1 .br .d { display: none; }
+  .barhead { display: flex; gap: .6rem; font-size: .75rem; color: var(--text-3); }
+  .barhead .n { width: 7.5rem; } .barhead .z { width: 3rem; text-align: right; } .barhead .t { flex: 1; }
+  .barhead .p { width: 3.6rem; text-align: right; } .barhead .d { width: 6.2rem; }
+  .n1 .barhead { display: none; } .n2 .barhead .z { display: none; }
+
+  .slider { margin-top: .9rem; }
+  .slider .row { display: flex; align-items: center; gap: 1rem; }
+  .slider .name { font-size: 1rem; font-weight: 600; white-space: nowrap; }
+  .slider .val { font-size: 1.6rem; font-weight: 600; color: var(--purple); min-width: 9rem; font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1; height: 2rem; cursor: pointer; margin: 0; -webkit-appearance: none; appearance: none; background: transparent; }
+  input[type=range]::-webkit-slider-runnable-track { height: .6rem; background: var(--neutral); border: 1px solid var(--border); border-radius: .3rem; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 1.6rem; height: 1.6rem; margin-top: -.55rem; border-radius: 50%; background: var(--purple); border: .2rem solid #fff; outline: 1px solid var(--purple); }
+  input[type=range]::-moz-range-track { height: .6rem; background: var(--neutral); border: 1px solid var(--border); border-radius: .3rem; }
+  input[type=range]::-moz-range-thumb { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--purple); border: .2rem solid #fff; }
+  .ticks { position: relative; height: 1.4rem; font-size: .8rem; color: var(--text-3); margin-left: 0; }
+  .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .ticks span.on { color: var(--purple); font-weight: 600; }
+  .ends { display: flex; justify-content: space-between; font-size: .85rem; color: var(--text-3); }
+
+  .extra { margin-top: .5rem; display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; font-size: .95rem; }
+  .extra .formula { font-size: 1.05rem; }
+  .extra b { color: var(--purple); font-variant-numeric: tabular-nums; }
+  .extra label { display: inline-flex; gap: .4rem; align-items: center; cursor: pointer; }
+  .extra input { width: 1.1rem; height: 1.1rem; accent-color: var(--purple); }
+  .n1 .extra, .n2 .extra { display: none; }
+
+  #conts { list-style: none; margin: 0; padding: 0; }
+  #conts li { font-size: 1.15rem; padding: .35rem .6rem; margin-bottom: .35rem; background: var(--neutral); border-radius: var(--radius); opacity: 0; transition: opacity .5s; }
+  #conts li.show { opacity: 1; }
+  #conts li span { color: var(--text-3); }
+  #conts li b { color: var(--green); font-weight: 600; }
+  .small { font-size: .85rem; color: var(--text-3); margin: .3rem 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+    <p class="prompt">Katten satt på <span>___</span></p>
+
+    <div id="stage">
+      <div id="left">
+        <p class="label" id="barsLabel"></p>
+        <div class="barhead"><span class="n"></span><span class="z">z<sub>i</sub></span><span class="t"></span><span class="p">p<sub>i</sub></span><span class="d">10 dragningar</span></div>
+        <div id="bars"></div>
+        <div class="slider">
+          <div class="row">
+            <span class="name" id="sliderName"></span>
+            <input type="range" id="temp" min="0" max="2" step="0.01" aria-label="Temperatur">
+            <span class="val" id="tval"></span>
+          </div>
+          <div class="ticks" id="ticks"></div>
+        </div>
+        <div class="extra">
+          <span class="formula">p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / Σ<sub>j</sub> e<sup>z<sub>j</sub>/T</sup></span>
+          <span>Entropi: <b id="entropy"></b></span>
+          <label><input type="checkbox" id="topp"> top-p = 0,9</label>
+        </div>
+      </div>
+      <div id="right">
+        <p class="label" id="contsLabel"></p>
+        <ol id="conts"></ol>
+        <p class="small" id="contsNote"></p>
+      </div>
+    </div>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p id="manualText"></p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer · reglaget kan dras med musen</footer>
+</main>
+
+<script>
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+  document.body.classList.add("n" + LEVEL);
+
+  // ---------- Data och beräkning ----------
+  // Fasta logits. De fem första är desamma som i animation 1 (runda 1).
+  const WORDS = ["mattan", "soffan", "taket", "golvet", "bordet", "en", "månen", "tangentbordet", "Paris"];
+  const Z = [1.5, 0.9, 0.2, 0.0, -0.4, -1.0, -2.2, -2.8, -3.2];
+  const GREEDY_BELOW = 0.1; // T under detta visas som T → 0 (greedy)
+  const TOP_P = 0.9;
+
+  // Sannolikheter = softmax(z / T), ev. med top-p (räknas här, inget är hårdkodat)
+  function dist(T, topP) {
+    let p;
+    if (T < GREEDY_BELOW) p = Z.map((z, i) => i === Z.indexOf(Math.max(...Z)) ? 1 : 0); // argmax
+    else {
+      const m = Math.max(...Z), e = Z.map(z => Math.exp((z - m) / T)), s = e.reduce((a, b) => a + b, 0);
+      p = e.map(x => x / s);
+    }
+    let keep = p.map(() => true);
+    if (topP) {
+      const order = p.map((x, i) => i).sort((a, b) => p[b] - p[a]);
+      let cum = 0; keep = p.map(() => false);
+      for (const i of order) { if (cum >= TOP_P) break; keep[i] = true; cum += p[i]; }
+      const s = p.reduce((a, x, i) => a + (keep[i] ? x : 0), 0);
+      p = p.map((x, i) => keep[i] ? x / s : 0);
+    }
+    return { p, keep };
+  }
+  const entropy = p => -p.reduce((s, x) => s + (x > 0 ? x * Math.log2(x) : 0), 0);
+
+  // Egen enkel slumpgenerator med fast frö (mulberry32), så att varje visning blir likadan.
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  // Samma slumptal används för alla temperaturer, så att det är bara fördelningen som ändras.
+  const rCont = mulberry32(176), rDots = mulberry32(4);
+  const U_CONT = Array.from({ length: 5 }, () => rCont());
+  const U_DOTS = Array.from({ length: 10 }, () => rDots());
+  // Dragning med inverterad fördelningsfunktion (från minst trolig till mest trolig)
+  function draw(u, p) {
+    let c = 0;
+    for (let i = p.length - 1; i >= 0; i--) { c += p[i]; if (u < c) return i; }
+    return 0;
+  }
+
+  // Fortsättningar (SPEC). Första ordet bestäms alltid av dragningen; texten väljs så att den börjar med det ordet.
+  const LISTS = {
+    low: ["mattan.", "mattan.", "mattan.", "mattan.", "mattan."],
+    mid: ["mattan.", "soffan.", "mattan och sov.", "golvet.", "mattan."],
+    high: ["soffan och tittade ut.", "taket!", "mattan.", "en gammal stol.", "bordet och väntade."],
+    wild: ["månen och spelade fiol.", "tangentbordet hela natten.", "Paris och åt ost.", "mattan.", "en stjärna som surrade."]
+  };
+  const TAIL = { mattan: ".", soffan: ".", taket: "!", golvet: ".", bordet: " och väntade.", en: " gammal stol.",
+                 "månen": " och spelade fiol.", tangentbordet: " hela natten.", Paris: " och åt ost." };
+  function band(T) { return T < 0.45 ? "low" : T < 0.85 ? "mid" : T < 1.75 ? "high" : "wild"; }
+  function continuations(T, topP) {
+    const { p } = dist(T, topP);
+    const b = band(T);
+    const pool = [...LISTS[b], ...Object.values(LISTS).flat()];
+    const used = new Set();
+    return U_CONT.map(u => {
+      const w = WORDS[draw(u, p)];
+      const k = pool.findIndex((s, idx) => !used.has(idx) && (s === w + "." || s === w + "!" || s.startsWith(w + " ")));
+      if (k >= 0) { used.add(k); return [w, pool[k].slice(w.length)]; }
+      return [w, TAIL[w]];
+    });
+  }
+
+  // ---------- Innehåll per nivå ----------
+  const NAMES1 = [[0.2, "Förutsägbar"], [0.7, "Lagom"], [1.5, "Kreativ"], [2.0, "Vild"]];
+  const CONTENT = {
+    1: {
+      title: "Förutsägbar eller kreativ?",
+      lead: "Ett reglage bestämmer hur mycket modellen vågar chansa när den väljer ord.",
+      barsLabel: "Hur troligt är nästa ord?",
+      sliderName: "Förutsägbar",
+      contsLabel: "Fem försök att fortsätta meningen",
+      min: 0.2,
+      steps: [
+        ["Förutsägbar: samma svar varje gång", { T: 0.2 }],
+        ["Lagom: oftast det vanliga ordet, ibland något annat", { T: 0.7 }],
+        ["Kreativ: mer överraskande ord får en chans", { T: 1.5 }],
+        ["Vild: nu blir det konstigt", { T: 2.0 }]
+      ],
+      manual: "Modellen väljer inte alltid det troligaste ordet. Med ett reglage kan man bestämma hur mycket den ska våga chansa – lågt ger säkra och tråkiga svar, högt ger överraskande och till slut nonsens. Reglaget går att dra med musen. Förenkling att nämna: reglaget heter temperatur, och det finns fler inställningar som påverkar valet."
+    },
+    2: {
+      title: "Temperatur",
+      lead: "Temperaturen plattar till eller skärper fördelningen innan ett ord dras.",
+      barsLabel: "Sannolikhet för nästa token",
+      sliderName: "Temperatur",
+      contsLabel: "Fem dragningar – fortsättningar",
+      min: 0.2,
+      steps: [
+        ["Temperatur 0,2: det troligaste ordet vinner nästan alltid", { T: 0.2 }],
+        ["Temperatur 0,7: fortfarande säkert, men lite variation", { T: 0.7 }],
+        ["Temperatur 1,0: modellens egen fördelning, oförändrad", { T: 1.0 }],
+        ["Temperatur 1,5: ovanliga ord får större chans", { T: 1.5 }],
+        ["Temperatur 2,0: nästan platt – konstiga ord smyger in", { T: 2.0 }]
+      ],
+      manual: "Temperaturen plattar till eller skärper sannolikhetsfördelningen innan ett ord dras. Låg temperatur gör att det troligaste nästan alltid vinner, hög temperatur ger ovanliga ord en chans. Procenten är uträknade, och dragningarna görs med ett fast slumpfrö så att det ser likadant ut varje gång. Förenkling att nämna: tjänster som ChatGPT använder också andra inställningar, t.ex. top-p."
+    },
+    3: {
+      title: "Temperatur och top-p",
+      lead: "Logits delas med T före softmax; top-p skär bort svansen.",
+      barsLabel: "Logits z och sannolikheter p för aktuell T",
+      sliderName: "T",
+      contsLabel: "Fem dragningar (fast slumpfrö)",
+      min: 0,
+      steps: [
+        ["T → 0: greedy – alltid argmax", { T: 0 }],
+        ["T = 0,2: skarp fördelning, låg entropi", { T: 0.2 }],
+        ["T = 0,7", { T: 0.7 }],
+        ["T = 1,0: modellens råa fördelning", { T: 1.0 }],
+        ["T = 1,5: entropin ökar", { T: 1.5 }],
+        ["T = 2,0: nästan platt – svansen får stor massa", { T: 2.0 }],
+        ["T = 2,0 med top-p 0,9: svansen skärs bort och resten normaliseras om", { T: 2.0, topP: true }]
+      ],
+      manual: "Att dividera logits med T före softmax skalar fördelningens skärpa – entropin ökar med T, och T → 0 blir greedy (argmax). Top-p skär bort svansen så att hög temperatur inte ger rent nonsens. Sannolikheter, entropi och top-p räknas i koden, och dragningarna görs med ett fast slumpfrö (mulberry32). Förenkling att nämna: verkliga vokabulärer har ~100 000 tokens, här visas nio."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  const STEPS = C.steps;
+  const $ = id => document.getElementById(id);
+  $("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  $("back").href = HOME;
+  $("title").textContent = C.title;
+  $("lead").textContent = C.lead;
+  $("manualText").textContent = C.manual;
+  $("barsLabel").textContent = C.barsLabel;
+  $("sliderName").textContent = C.sliderName;
+  $("contsLabel").textContent = C.contsLabel;
+  const slider = $("temp");
+  slider.min = C.min;
+  if (LEVEL === 1) slider.insertAdjacentHTML("afterend", '<span class="name">Kreativ</span>');
+
+  const AUTO_DELAY = 3600;
+  let speed = 1;
+  const num = (x, d = 1) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+
+  // ---------- Bygg staplar och skala ----------
+  $("bars").innerHTML = WORDS.map((w, i) =>
+    `<div class="br" data-i="${i}"><span class="n">${w}</span><span class="z">${num(Z[i])}</span>` +
+    `<span class="t"><span class="f"></span></span><span class="p"></span><span class="d"></span></div>`).join("");
+  const rows = [...document.querySelectorAll("#bars .br")];
+
+  function placeTicks() {
+    // Skalstreck placeras där reglagets tumme hamnar (tummen är lika bred som reglaget är högt ungefär)
+    const min = +slider.min, max = +slider.max;
+    const thumb = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.6; // tummens bredd
+    const left = slider.offsetLeft - $("ticks").offsetLeft;
+    const pos = v => left + thumb / 2 + (slider.offsetWidth - thumb) * (v - min) / (max - min);
+    const marks = LEVEL === 1 ? NAMES1.map(([v, n]) => [v, n]) :
+      LEVEL === 2 ? [0.2, 0.7, 1.0, 1.5, 2.0].map(v => [v, num(v)]) :
+      [[0, "→0"], ...[0.2, 0.7, 1.0, 1.5, 2.0].map(v => [v, num(v)])];
+    $("ticks").innerHTML = marks.map(([v, n]) => `<span data-v="${v}" style="left:${pos(v)}px">${n}</span>`).join("");
+  }
+
+  function drawBars(T, topP) {
+    const { p, keep } = dist(T, topP);
+    const max = Math.max(...p);
+    const dots = LEVEL >= 2 ? U_DOTS.map(u => draw(u, p)) : [];
+    rows.forEach((el, i) => {
+      el.querySelector(".f").style.width = (p[i] / Math.max(max, 0.5) * 100) + "%";
+      el.querySelector(".p").textContent = p[i] < 0.005 && p[i] > 0 ? "<1 %" : Math.round(p[i] * 100) + " %";
+      el.querySelector(".d").innerHTML = dots.filter(d => d === i).map(() => "<i></i>").join("");
+      el.classList.toggle("top1", p[i] === max);
+      el.classList.toggle("out", !keep[i]);
+    });
+    $("tval").textContent = LEVEL === 1 ? "" : (T < GREEDY_BELOW ? "→ 0 (greedy)" : num(T, 2));
+    if (LEVEL === 3) $("entropy").textContent = num(entropy(p), 2) + " bitar";
+    document.querySelectorAll("#ticks span").forEach(s => s.classList.toggle("on", Math.abs(+s.dataset.v - T) < 0.01));
+    slider.value = T;
+  }
+
+  function drawConts(T, topP) {
+    const list = continuations(T, topP);
+    $("conts").innerHTML = list.map(([w, rest]) => `<li><span>…på</span> <b>${w}</b>${rest}</li>`).join("");
+    // Fortsättningarna "skrivs upp" en i taget
+    const items = [...document.querySelectorAll("#conts li")];
+    void $("conts").offsetWidth; // tvinga omritning så att övergången syns
+    items.forEach((li, k) => { li.style.transitionDelay = (k * 0.45 * speed) + "s"; li.classList.add("show"); });
+    $("contsNote").textContent = LEVEL === 1 ? "Det gröna ordet är det som modellen valde." :
+      "Det gröna ordet drogs ur fördelningen till vänster.";
+  }
+
+  // Reglaget flyttas mjukt mellan lägena (värdet uppdateras ruta för ruta)
+  let tween = null;
+  function moveTo(from, to, topP) {
+    cancelAnimationFrame(tween);
+    const t0 = performance.now(), dur = 800 * speed;
+    const f = now => {
+      const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      drawBars(from + (to - from) * e, topP);
+      if (k < 1) tween = requestAnimationFrame(f);
+    };
+    tween = requestAnimationFrame(f);
+  }
+
+  function render(animateFrom) {
+    cancelAnimationFrame(tween);
+    const [text] = STEPS[S.i];
+    $("ph").textContent = (S.i + 1) + ". " + text;
+    $("topp").checked = !!S.topP;
+    if (animateFrom != null && animateFrom !== S.T) { drawBars(animateFrom, S.topP); moveTo(animateFrom, S.T, S.topP); }
+    else drawBars(S.T, S.topP);
+    drawConts(S.T, S.topP);
+  }
+
+  // Användaren drar i reglaget eller kryssar i top-p: tillståndet ändras direkt (inget nytt steg)
+  slider.addEventListener("input", () => {
+    cancelAnimationFrame(tween);
+    S.T = Math.max(+slider.min, +slider.value);
+    drawBars(S.T, S.topP);
+    clearTimeout(contTimer);
+    contTimer = setTimeout(() => drawConts(S.T, S.topP), 150);
+  });
+  let contTimer = null;
+  $("topp").addEventListener("change", () => { S.topP = $("topp").checked; $("topp").blur(); drawBars(S.T, S.topP); drawConts(S.T, S.topP); });
+  addEventListener("resize", () => { placeTicks(); drawBars(S.T, S.topP); });
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  const fresh = () => ({ i: 0, T: STEPS[0][1].T, topP: !!STEPS[0][1].topP });
+  let S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const bk = $("bk");
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    const from = S.T;
+    S.i++;
+    if (S.i >= STEPS.length) S = fresh(); // börja om
+    else { S.T = STEPS[S.i][1].T; S.topP = !!STEPS[S.i][1].topP; }
+    render(from);
+    updateButtons();
+  }
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false);
+    render();
+    updateButtons();
+  }
+  function updateButtons() { bk.disabled = hist.length === 0; }
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
+  }
+  let started = false;
+  function setRunning(on) {
+    running = on;
+    const pp = $("pp");
+    if (on && !started) { started = true; pp.classList.remove("primary"); }
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+  function togglePlay() { setRunning(!running); }
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop();
+  }
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  $("nx").onclick = () => { step(); loop(); };
+  $("pp").onclick = togglePlay;
+  bk.onclick = back;
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+  // Reglaget ska inte fånga piltangenterna (de byter steg)
+  slider.addEventListener("keydown", e => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) e.preventDefault(); });
+  slider.addEventListener("change", () => slider.blur());
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = $("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
+  });
+
+  placeTicks();
+  render();
+  updateButtons();
+</script>
+</body>
+</html>
