@@ -1,9 +1,14 @@
 # SPEC – LLM förklarad
 
-Innehållet i varje animation, på tre nivåer. Ramen (knappar, tangenter,
+Innehållet i varje animation, på fyra nivåer. Ramen (knappar, tangenter,
 stil, nivåval) står i `CLAUDE.md` och upprepas inte här.
 
-**Nivåer:** 1 = Nybörjare · 2 = Viss kunskap · 3 = Kunnig
+**Nivåer:** 1 = Nybörjare · 2 = Viss kunskap · 3 = Kunnig · 4 = Fördjupning
+
+Nivå 4 bygger på nivå 3 och går ett steg djupare in i **samma idé**: hur det
+görs i praktiken och vad som händer under huven. Allt som ser uträknat ut ska
+räknas i koden, precis som på nivå 3. Nivå 4 får ha fler steg än de andra
+nivåerna, men varje bild ska fortfarande rymmas utan scroll.
 
 Genomgående exempel där det går: meningen **"Katten satt på …"**, så att
 publiken känner igen den mellan animationerna.
@@ -17,17 +22,18 @@ Utgå från nuvarande `index.html` och lägg till nivåval.
 - **Rubrik:** "Hur fungerar en språkmodell?"
 - **Ingress:** "Sex korta animationer som förklarar, en sak i taget, vad som
   händer när en AI som ChatGPT eller Claude skriver text."
-- **Nivåval** mellan ingressen och korten: rubriken "Välj nivå" och tre stora
+- **Nivåval** mellan ingressen och korten: rubriken "Välj nivå" och fyra stora
   knappar bredvid varandra, var och en med namn och en kort rad:
   - **Nybörjare** – "Inga förkunskaper. Vardagliga ord, inga fackuttryck."
   - **Viss kunskap** – "Har använt ChatGPT eller Claude. Några fackord förklaras."
   - **Kunnig** – "Vet en del om AI. Visar mekanismen och siffrorna."
+  - **Fördjupning** – "Vill se under huven. Hur det görs i praktiken."
   - Vald knapp markeras tydligt (lila ram och ljuslila bakgrund).
     Förvald: senast valda (localStorage), annars Nybörjare.
 - **Sex kort** som i dag, alla länkade (alla animationer finns nu). Länkarna
   får `?niva=<vald nivå>` och uppdateras direkt när nivån byts.
 - Kortens beskrivning är densamma för alla nivåer (den beskriver ämnet).
-- **Tangenter:** 1–6 öppnar animation. Q / W / E väljer nivå 1 / 2 / 3.
+- **Tangenter:** 1–6 öppnar animation. Q / W / E / R väljer nivå 1 / 2 / 3 / 4.
   Visa i tangentraden.
 
 ---
@@ -91,6 +97,34 @@ mattan och spann nöjt", sedan börjar den om.
   sampling-inställningarna styr vilken token som väljs. Förenkling: bara
   fem kandidater visas, och KV-cache och batchning nämns inte.
 
+### Nivå 4 – Fördjupning: KV-cache och kontextfönster
+- Samma fyra rundor som bygger "Katten satt på mattan och spann nöjt".
+- Under varje token i textraden: en liten ruta "K V" som visar att tokenens
+  nycklar och värden ligger i **cachen**. Nya rutor tänds när de räknas,
+  gamla är gråa ("från cachen").
+- **Räkneverk** (räknas i koden): "Tokens som räknats genom lagren: med cache
+  N · utan cache M". Utan cache räknas hela texten om varje runda
+  (3 + 4 + 5 + 6 …), med cache bara prompten en gång och sedan en token per
+  runda (3 + 1 + 1 + 1 …).
+- **Kontextfönster** på 6 tokens (illustrativt), visat som en ram runt
+  textraden. När sista ordet läggs till blir texten 7 tokens, och "Katten"
+  hamnar utanför ramen och tonas bort ("ser modellen inte längre").
+- Fördelning och val visas kort som på nivå 3 (softmax, det troligaste
+  väljs), utan logit-steget.
+- Steg (per runda; steg 1 bara i första rundan, steg 5 bara när fönstret
+  blir fullt):
+  1. "Prefill: prompten körs en gång – K och V sparas i cachen"
+  2. "Ny token: bara den räknas genom lagren, resten hämtas ur cachen"
+  3. "Fördelning över nästa token, en väljs"
+  4. "Med cache växer arbetet med en token per runda – utan cache med hela texten"
+  5. "Kontextfönstret är fullt: den äldsta token faller ur"
+- **Talarmanual:** Vid generering sparas nycklar och värden (K och V) för
+  alla tidigare tokens, så att varje ny token bara kräver en liten
+  beräkning. Kostnaden flyttas från räknekraft till minne, och
+  kontextfönstret sätter gränsen för hur mycket text modellen kan se.
+  Förenkling: fönstret är 6 tokens här (i verkligheten 100 000 eller mer), och
+  cachen finns egentligen per lager och huvud.
+
 ---
 
 ## 2. Tokenisering – `02-tokenisering.html`
@@ -153,6 +187,31 @@ Mellanslag hör till ordet efter (" satt").
   samma sammanslagningar, och varje token blir ett index. Förenkling:
   sammanslagningarna är handplockade för exemplet, inte från en riktig
   tokenizer.
+
+### Nivå 4 – Fördjupning: BPE lärs från träningstext
+- I stället för handplockade sammanslagningar lärs de **på riktigt** från en
+  liten träningstext: en ordlista med antal, t.ex. "rum ×6, rummet ×4,
+  vardag ×3, vardags ×2, vardagsrummet ×2, matta ×3, mattan ×4,
+  sovrummet ×2" (justeras så att resultatet blir rimligt).
+- Vänster: orden uppdelade i tecken (med antal). Mitten: tabell över de
+  vanligaste paren och hur många gånger de förekommer (**räknas i koden**).
+  Höger: sammanslagningslistan som växer.
+- Varje steg: räkna alla par, slå ihop det vanligaste (vid lika: det som
+  kommer först i alfabetet), uppdatera orden. 8–10 sammanslagningar.
+- Sist: de inlärda sammanslagningarna tillämpas på ett ord som inte fanns
+  i träningstexten, t.ex. "vardagsmattan", och uppdelningen visas – det koden
+  faktiskt ger, inte en förutbestämd uppdelning.
+- Steg:
+  1. "Träningstexten delas i tecken"
+  2. "Räkna hur ofta varje par förekommer"
+  3. "Slå ihop det vanligaste paret" (upprepas, ett steg per sammanslagning)
+  4. "Vokabulären är klar: tecken + inlärda delord"
+  5. "Ett nytt ord delas upp med samma regler"
+- **Talarmanual:** BPE lär sig vokabulären genom att räkna teckenpar i
+  träningsdatan och slå ihop det vanligaste, om och om igen. Vanliga delord
+  blir egna tokens, och nya ord kan alltid delas upp i kända bitar.
+  Förenkling: en riktig tokenizer tränas på miljarder ord, arbetar på bytes
+  och gör tiotusentals sammanslagningar.
 
 ---
 
@@ -224,6 +283,30 @@ cirklar.
   vektorer i olika sammanhang. Förenkling: 2D-projektionen och positionerna
   är handgjorda för pedagogikens skull.
 
+### Nivå 4 – Fördjupning: riktningar betyder något
+- Egen karta med orden **man, kvinna, kung, drottning, pojke, flicka** och
+  **hund, valp, katt, kattunge** (koordinater handplockade så att
+  riktningarna blir rimliga).
+- **Vektoraritmetik**, räknad i koden: kung − man + kvinna ritas steg för
+  steg (start i kung, pil "− man", pil "+ kvinna"), och resultatpunkten
+  visas.
+- **Närmaste ord** till resultatet hittas med cosinuslikhet i koden (de tre
+  ord som ingår räknas inte med, som i praktiken). Tabell med de tre
+  närmaste och deras likhet.
+- Andra exemplet: valp − hund + katt ≈ kattunge (räknas likadant).
+- Steg:
+  1. "Riktningen man → kvinna är ungefär densamma som kung → drottning"
+     (två parallella pilar)
+  2. "kung − man + kvinna" (pilarna ritas)
+  3. "Närmaste ord: drottning" (tabell med likheter)
+  4. "Samma sak för djur: valp − hund + katt"
+  5. "Närmaste ord: kattunge"
+- **Talarmanual:** I embedding-rummet motsvarar riktningar
+  betydelseskillnader, så att man kan räkna med ord. Det upptäcktes i tidiga
+  ordvektorer (word2vec) och fungerar ungefärligt, inte exakt. Förenkling:
+  kartan är handgjord i 2D; i en riktig modell blir analogierna sämre och
+  ofta fel.
+
 ---
 
 ## 4. Attention – `04-attention.html`
@@ -291,6 +374,29 @@ ordet "flingor" kommer efter och används inte för "fil".
   blanda värdena. Den kausala masken gör att modellen bara kan se bakåt,
   vilket krävs för att gissa nästa token. Förenkling: små vektorer med
   handvalda värden, ett enda huvud, och inga positionskodningar visas.
+
+### Nivå 4 – Fördjupning: ett helt transformerblock
+- Mening 2, "Bilen bytte fil på motorvägen", med små vektorer (d = 4).
+- **Två attention-huvuden** med egna Q, K och V (handvalda). Vikterna räknas
+  med softmax och kausal mask och visas som två små värmekartor.
+- Huvudenas utdata för "fil" **slås ihop** (konkatenering) och multipliceras
+  med en utdatamatris W_O.
+- **Residualkoppling:** x + attention(x), visas som två vektorer som adderas.
+- **Feed-forward:** ett litet nät (4 → 8 → 4, ReLU) räknat i koden, och en
+  ny residualkoppling. Resultatet är den nya vektorn för "fil".
+- Text i sista steget: "Detta är ETT block – en modell staplar 30–100+."
+- Steg:
+  1. "Två huvuden räknar attention var för sig"
+  2. "Huvudenas utdata slås ihop och projiceras (W_O)"
+  3. "Residualkoppling: det ursprungliga läggs till"
+  4. "Feed-forward: varje token bearbetas för sig"
+  5. "Ny residualkoppling – utdata från blocket"
+  6. "Samma block upprepas många gånger"
+- **Talarmanual:** Ett transformerblock består av attention (som blandar
+  information mellan tokens) och feed-forward (som bearbetar varje token för
+  sig), med residualkopplingar runt båda så att informationen kan flöda
+  genom många lager. Förenkling: små vektorer med handvalda värden, och
+  lagernormalisering och positionskodning visas inte.
 
 ---
 
@@ -361,6 +467,24 @@ stämmer med dragningarna).
   att hög temperatur inte ger rent nonsens. Förenkling: verkliga
   vokabulärer har ~100 000 tokens, här visas nio.
 
+### Nivå 4 – Fördjupning: top-k, top-p och entropi
+- Samma staplar och reglage som nivå 3, plus:
+  - **Top-k** (k = 3) bredvid **top-p** (p = 0,9). Två smala kolumner vid
+    staplarna visar vilka kandidater som är kvar med respektive metod, med
+    omnormaliserade sannolikheter (räknas i koden).
+  - **Kurva över entropin** H(T) för T från 0,1 till 3,0 (räknas i koden),
+    med en punkt som följer reglaget. Streckad linje för maxentropin
+    log₂ 9 ≈ 3,17 bitar.
+- Steg:
+  1. "Låg temperatur: top-k och top-p ger nästan samma sak"
+  2. "Hög temperatur: top-k behåller alltid 3, top-p fler eller färre"
+  3. "Entropin växer med T – mot max när fördelningen blir platt"
+  4. "Kombinationen i praktiken: temperatur + top-p (eller top-k)"
+- **Talarmanual:** Top-k behåller alltid ett fast antal kandidater, top-p ett
+  antal som beror på hur säker modellen är. Entropin mäter osäkerheten i
+  bitar och ökar med temperaturen upp till ett maximum. Förenkling: nio
+  kandidater i stället för ~100 000, och fler metoder (t.ex. min-p) finns.
+
 ---
 
 ## 6. Träning – `06-traning.html`
@@ -430,15 +554,41 @@ blir ett exempel:
   direkt i stället för vikter i ett djupt nät, utan batchar och optimerare
   som Adam.
 
+### Nivå 4 – Fördjupning: backpropagation genom ett litet nät
+- En **riktig liten modell med ett dolt lager**: indata = vilken av de tre
+  meningarna (one-hot, 3 tal), dolt lager med 4 enheter (tanh), utdata 5
+  logits. Startvikter från ett fast slumpfrö.
+- Nätet ritas med noder och vikter (linjetjocklek = vikt).
+- **Framåt:** värden i noderna visas lager för lager.
+- **Bakåt:** δ_ut = p − y vid utdata, sedan δ_dold = (Wᵀ δ_ut) ⊙ (1 − h²),
+  visas som färgade noder; gradienten för varje vikt = δ · indata. Allt
+  räknas i koden.
+- **Batch:** de tre meningarna körs tillsammans, och gradienten är
+  medelvärdet.
+- **Optimerare:** två kurvor körs på riktigt från samma start, SGD och Adam,
+  300 steg var, och ritas bredvid varandra.
+- Steg:
+  1. "Framåt: indata → dolt lager → logits → p"
+  2. "Förlusten för facit"
+  3. "Bakåt: felet vid utdata, p − y"
+  4. "Bakåt genom lagret: varje dold enhet får sin del av felet"
+  5. "Alla vikter justeras – en batch med tre meningar på en gång"
+  6. "SGD mot Adam: samma problem, olika sätt att ta stegen"
+- **Talarmanual:** Backpropagation använder kedjeregeln för att räkna ut hur
+  varje vikt bidrog till felet, lager för lager bakåt. I praktiken räknas
+  gradienten på en batch, och optimerare som Adam anpassar steglängden per
+  vikt. Förenkling: 3 indata, 4 dolda enheter och 5 utdata – en riktig modell
+  har miljarder vikter och tiotals lager.
+
 ---
 
 ## Ordlista per nivå (så att orden används konsekvent)
 
-| Begrepp | Nivå 1 | Nivå 2 | Nivå 3 |
-|---|---|---|---|
-| token | bit / ord | token | token |
-| embedding | plats på en karta | vektor (lista med tal) | embedding-vektor |
-| attention | "tittar på" | attention | attention, Q/K/V |
-| temperatur | reglage (förutsägbar–kreativ) | temperatur | temperatur T |
-| vikter | rattar | vikter / parametrar | parametrar, gradient |
-| förlust | hur fel | förlust (loss) | korsentropi L |
+| Begrepp | Nivå 1 | Nivå 2 | Nivå 3 | Nivå 4 |
+|---|---|---|---|---|
+| token | bit / ord | token | token | token |
+| embedding | plats på en karta | vektor (lista med tal) | embedding-vektor | embedding-vektor |
+| attention | "tittar på" | attention | attention, Q/K/V | attention-huvud, Q/K/V, W_O |
+| temperatur | reglage (förutsägbar–kreativ) | temperatur | temperatur T | temperatur T, top-k, top-p |
+| vikter | rattar | vikter / parametrar | parametrar, gradient | vikter, gradient, δ |
+| förlust | hur fel | förlust (loss) | korsentropi L | korsentropi L |

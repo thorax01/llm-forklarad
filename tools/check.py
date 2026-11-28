@@ -19,7 +19,7 @@ import sys, time, json
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 from shot import Browser, key, PAGES  # noqa: E402
 
-NAMES = {"1": "Nybörjare", "2": "Viss kunskap", "3": "Kunnig"}
+NAMES = {"1": "Nybörjare", "2": "Viss kunskap", "3": "Kunnig", "4": "Fördjupning"}
 SIG = """(() => document.getElementById('ph').textContent + '\\n' +
         [...document.querySelector('.card').children].filter(e => !e.classList.contains('controls'))
           .map(e => e.innerText).join('\\n'))()"""
@@ -111,7 +111,7 @@ def check(b, rel, niva):
 
 def main():
     files = [p for p in PAGES if p != "index.html"] if sys.argv[1] == "alla" else [sys.argv[1]]
-    levels = ["1", "2", "3"] if (len(sys.argv) < 3 or sys.argv[2] == "alla") else [sys.argv[2]]
+    levels = ["1", "2", "3", "4"] if (len(sys.argv) < 3 or sys.argv[2] == "alla") else [sys.argv[2]]
     verbose = "-v" in sys.argv
     b = Browser()
     bad = 0

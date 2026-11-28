@@ -27,7 +27,7 @@
   h1 { font-size: 2.4rem; font-weight: 600; margin: 0 0 .25rem; }
   .lead { color: var(--text-2); font-size: 1.25rem; margin: 0 0 1.25rem; max-width: 46rem; }
   h2.levels-title { font-size: 1rem; font-weight: 600; color: var(--text-3); margin: 0 0 .4rem; }
-  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
   .level {
     font: inherit; text-align: left; cursor: pointer;
     background: var(--surface); color: var(--text);
@@ -71,6 +71,7 @@
     <button class="level" data-niva="1" role="radio"><kbd>Q</kbd><b>Nybörjare</b><span>Inga förkunskaper. Vardagliga ord, inga fackuttryck.</span></button>
     <button class="level" data-niva="2" role="radio"><kbd>W</kbd><b>Viss kunskap</b><span>Har använt ChatGPT eller Claude. Några fackord förklaras.</span></button>
     <button class="level" data-niva="3" role="radio"><kbd>E</kbd><b>Kunnig</b><span>Vet en del om AI. Visar mekanismen och siffrorna.</span></button>
+    <button class="level" data-niva="4" role="radio"><kbd>R</kbd><b>Fördjupning</b><span>Vill se under huven. Hur det görs i praktiken.</span></button>
   </div>
 
   <div class="grid">
@@ -112,7 +113,7 @@
     </a>
   </div>
 
-  <footer>Tangenter: <kbd>1</kbd>–<kbd>6</kbd> öppnar en animation · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> väljer nivå 1 / 2 / 3 · <kbd>F11</kbd> helskärm</footer>
+  <footer>Tangenter: <kbd>1</kbd>–<kbd>6</kbd> öppnar en animation · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> väljer nivå 1 / 2 / 3 / 4 · <kbd>F11</kbd> helskärm</footer>
 </main>
 
 <script>
@@ -121,10 +122,10 @@
   // Nivå: först från adressen (?niva=), sedan senast valda, annars 1
   function readLevel() {
     const q = new URLSearchParams(location.search).get("niva");
-    if (["1", "2", "3"].includes(q)) return +q;
+    if (["1", "2", "3", "4"].includes(q)) return +q;
     try {
       const s = localStorage.getItem(NIVA_KEY);
-      if (["1", "2", "3"].includes(s)) return +s;
+      if (["1", "2", "3", "4"].includes(s)) return +s;
     } catch (e) { /* file:// kan sakna localStorage */ }
     return 1;
   }
@@ -153,6 +154,7 @@
     if (e.code === "KeyQ") setLevel(1);
     if (e.code === "KeyW") setLevel(2);
     if (e.code === "KeyE") setLevel(3);
+    if (e.code === "KeyR") setLevel(4);
   });
 
   setLevel(level);

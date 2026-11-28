@@ -208,13 +208,13 @@
 <script>
   // ---------- Nivå (samma kod i alla filer) ----------
   const NIVA_KEY = "llm-forklarad-niva";
-  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig" };
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig", 4: "Fördjupning" };
   function readLevel() {
     const q = new URLSearchParams(location.search).get("niva");
-    if (["1", "2", "3"].includes(q)) return +q;
+    if (["1", "2", "3", "4"].includes(q)) return +q;
     try {
       const s = localStorage.getItem(NIVA_KEY);
-      if (["1", "2", "3"].includes(s)) return +s;
+      if (["1", "2", "3", "4"].includes(s)) return +s;
     } catch (e) { /* file:// kan sakna localStorage */ }
     return 1;
   }

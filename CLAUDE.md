@@ -5,7 +5,7 @@ Regler för det här repot. Läs hela filen och `SPEC.md` innan du ändrar någo
 ## Vad repot är
 
 En serie animationer som förklarar hur en stor språkmodell (LLM) fungerar.
-De visas på en stor skärm medan Thomas pratar. Varje animation finns på tre
+De visas på en stor skärm medan Thomas pratar. Varje animation finns på fyra
 nivåer, som väljs på startsidan. Innehållet per animation och nivå står i
 `SPEC.md`. **SPEC.md är facit** – avvik inte från den utan att skriva varför
 i `BESLUT.md`.
@@ -102,12 +102,13 @@ Beteende:
 | 1 | `?niva=1` | Nybörjare | Vet ingenting om AI eller LLM:er |
 | 2 | `?niva=2` | Viss kunskap | Har använt ChatGPT/Claude, hört begrepp som "token" |
 | 3 | `?niva=3` | Kunnig | Vet mycket om AI, vill se mekanismen och siffrorna |
+| 4 | `?niva=4` | Fördjupning | Vill se under huven: hur det görs i praktiken |
 
 - Nivån läses från `?niva=` i adressen. Saknas den: från `localStorage`
   (nyckel `llm-forklarad-niva`, läs/skriv inom `try/catch`). Saknas den
   också: nivå 1.
-- Varje animation har **en** fil med innehållet för alla tre nivåer i ett
-  objekt, t.ex. `const CONTENT = { 1: {...}, 2: {...}, 3: {...} }`.
+- Varje animation har **en** fil med innehållet för alla nivåer i ett
+  objekt, t.ex. `const CONTENT = { 1: {...}, 2: {...}, 3: {...}, 4: {...} }`.
   Samma motor, olika data, stegtexter och detaljer.
 - **En idé per animation på alla nivåer.** Högre nivå = mer exakt och mer
   detaljer om samma idé, inte fler idéer.

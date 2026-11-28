@@ -240,7 +240,7 @@ def run(b, rel, niva, steps, js=None, wait=0.0):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("fil", help="HTML-fil i repots rot, eller 'alla'")
-    ap.add_argument("niva", nargs="?", default="1", help="1, 2, 3 eller 'alla'")
+    ap.add_argument("niva", nargs="?", default="1", help="1, 2, 3, 4 eller 'alla'")
     ap.add_argument("--steg", default=None, help="kommaseparerade antal steg, t.ex. 0,3,8")
     ap.add_argument("--mitt", type=int, default=3, help="steg för bilden mitt i animationen (standard 3)")
     ap.add_argument("--js", default=None, help="JavaScript att köra efteråt (resultatet skrivs ut)")
@@ -249,7 +249,7 @@ def main():
 
     OUT.mkdir(parents=True, exist_ok=True)
     files = PAGES if a.fil == "alla" else [a.fil]
-    levels = ["1", "2", "3"] if (a.niva == "alla" or a.fil == "alla") else [a.niva]
+    levels = ["1", "2", "3", "4"] if (a.niva == "alla" or a.fil == "alla") else [a.niva]
     b = Browser()
     problems = []
     try:
