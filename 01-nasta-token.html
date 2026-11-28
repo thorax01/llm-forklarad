@@ -6,25 +6,17 @@
 <title>LLM förklarad – 1. Nästa token</title>
 <!--
   Animation 1: Nästa token
-  Talarmanualen finns i <aside id="manual"> längre ner (visas med tangenten M).
+  Innehållet för alla tre nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
 -->
 <style>
   :root {
-    --text: #141413;
-    --text-2: #3d3c38;
-    --text-3: #5a5954;
-    --bg: #e6e4dc;
-    --surface: #ffffff;
-    --neutral: #e8e6de;
-    --border: #bfbcb1;
-    --accent-bg: #d2e5fa;
-    --accent-text: #063a70;
-    --purple: #5a4bd8;
-    --purple-light: #a39bf0;
-    --gray-node: #a3a197;
-    --gray-line: #6f6e68;
-    --green: #0e8a5f;
-    --radius: .5rem;
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
   }
   /* Allt skalas med skärmbredden: 1rem ≈ 22 px på 1920 px, ≈ 29 px på 2560 px */
   html { font-size: clamp(16px, 1.15vw, 32px); }
@@ -37,8 +29,10 @@
     line-height: 1.5;
   }
   main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
-  .back { display: inline-block; font-size: .85rem; color: var(--text-3); text-decoration: none; margin-bottom: .35rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
   .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
   h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
   .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
   .card {
@@ -67,27 +61,45 @@
   .speed button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
   #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .75rem; min-height: 1.5em; }
   .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
-  #chips { display: flex; flex-wrap: wrap; gap: .4rem; min-height: 3.6rem; margin-bottom: .75rem; }
+  .label i { font-style: normal; font-weight: 400; }
+
+  /* Textrad */
+  #chips { display: flex; flex-wrap: wrap; gap: .4rem; min-height: 3.6rem; margin-bottom: .6rem; align-items: flex-start; }
   .chip {
     font-size: 1.3rem; padding: .2rem .8rem;
     border-radius: var(--radius);
     background: var(--neutral); color: var(--text);
     display: inline-flex; flex-direction: column; align-items: center;
     line-height: 1.3;
-    transition: all .4s;
+    transition: background .4s, color .4s;
   }
   .chip small { font-size: .6em; color: var(--text-3); font-family: ui-monospace, Consolas, monospace; }
   .chip.new { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
-  #net { display: block; width: 100%; height: auto; max-height: 22vh; }
+  .vec { display: flex; gap: .1rem; margin-top: .15rem; }
+  .vec i { display: block; width: .45rem; height: .45rem; border-radius: .1rem; background: var(--purple); }
+
+  /* Nätverket */
+  #net { display: block; width: 100%; height: auto; max-height: 20vh; }
+  .n3 #net { max-height: 15vh; }
+
+  /* Staplar */
   #bars { min-height: 8rem; }
-  .br { display: flex; align-items: center; gap: .6rem; font-size: 1.05rem; margin: .3rem 0; }
-  .br .n { width: 5.5rem; text-align: right; color: var(--text-2); }
-  .br .t { flex: 1; height: 1.15rem; background: var(--neutral); border-radius: .25rem; overflow: hidden; }
-  .br .f { height: 100%; width: 0; background: var(--purple); transition: width .8s; }
-  .br .p { width: 3rem; font-size: 1rem; color: var(--text-2); }
+  .br { display: flex; align-items: center; gap: .6rem; font-size: 1.05rem; margin: .25rem 0; transition: opacity .4s; }
+  .br .n { width: 9rem; text-align: right; color: var(--text-2); white-space: nowrap; }
+  .br .t { flex: 1; height: 1.15rem; background: var(--neutral); border-radius: .25rem; overflow: hidden; position: relative; }
+  .br .f { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--purple); transition-property: width, left; transition-duration: .8s; }
+  .br .z { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--gray-line); }
+  .br .x { position: absolute; left: .5rem; top: 0; font-size: .75rem; line-height: 1.15rem; color: var(--text-3); }
+  .br .p { width: 4.2rem; font-size: 1rem; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .br.win .f { background: var(--green); }
   .br.win .n { color: var(--text); font-weight: 700; }
   .br.win .p { color: var(--green); font-weight: 700; }
+  .br.rest .n { font-size: .85rem; color: var(--text-3); }
+  .br.rest .f { background: var(--gray-node); }
+  .br.out { opacity: .3; }
+  .note { font-size: .95rem; color: var(--text-2); margin: .4rem 0 0; min-height: 1.5em; }
+  .note b { color: var(--purple); font-weight: 600; }
+
   footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
   kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
   #manual {
@@ -104,9 +116,12 @@
 </head>
 <body>
 <main>
-  <a class="back" href="index.html">&larr; Alla animationer</a>
-  <h1>Hur en språkmodell skriver text</h1>
-  <p class="lead">Modellen gissar en token i taget, och upprepar samma steg om och om igen.</p>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
 
   <div class="card">
     <div class="controls">
@@ -122,61 +137,159 @@
     </div>
     <p id="ph"></p>
 
-    <p class="label">Text och tokens</p>
+    <p class="label" id="chipsLabel"></p>
     <div id="chips"></div>
 
-    <p class="label">Modellens lager</p>
-    <svg id="net" viewBox="0 0 680 170" role="img" aria-label="Symboliskt neuralt nätverk som tänds upp när beräkningen passerar"></svg>
+    <p class="label" id="netLabel"></p>
+    <svg id="net" viewBox="0 0 680 170" role="img" aria-label="Symboliskt nätverk som tänds upp när beräkningen passerar"></svg>
 
-    <p class="label" style="margin-top:10px">Sannolikhet för nästa token</p>
+    <p class="label" id="barsLabel" style="margin-top:.4rem"></p>
     <div id="bars"></div>
+    <p class="note" id="note"></p>
   </div>
 
   <aside id="manual" hidden>
     <h2>Talarmanual</h2>
-    <p>Visa att en språkmodell bara gissar EN token i taget. Texten delas upp i
-    tokens som blir tal, talen räknas genom modellens lager, och ut kommer en
-    sannolikhet för varje möjlig nästa token. En väljs, läggs till, och allt
-    börjar om. Förenklingar att nämna: nätverket är symboliskt (riktiga modeller
-    har dussintals lager och miljarder parametrar), och här vinner alltid det
-    mest sannolika ordet – i verkligheten slumpar modellen ofta bland
-    toppkandidaterna (styrs av "temperatur").</p>
+    <p id="manualText"></p>
   </aside>
 
   <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
 </main>
 
 <script>
-  // Startprompt: [token, token-id]
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+
+  // ---------- Data som är lika för alla nivåer ----------
+  // Startprompt: [token, token-id]. ID:n är påhittade men rimliga.
   const START = [["Katten", 41871], [" satt", 8302], [" på", 4771]];
 
-  // Kandidater per runda: [token, sannolikhet]. Första kandidaten väljs.
+  // Varje runda: fem kandidater [token, logit, token-id] och en typisk logit för
+  // var och en av de övriga tokens i vokabulären. Sannolikheterna RÄKNAS UT med
+  // softmax nedan (även på nivå 1 och 2). Första kandidaten är alltid troligast.
+  const VOCAB = 100000;
+  const REST_COUNT = VOCAB - 5;
   const ROUNDS = [
-    [["mattan", .42], ["soffan", .23], ["taket", .11], ["golvet", .09], ["bordet", .06]],
-    [["och", .38], [".", .31], ["spann", .12], ["medan", .08], ["hela", .05]],
-    [["spann", .47], ["sov", .22], ["tittade", .14], ["väntade", .07], ["åt", .04]],
-    [["nöjt", .36], [".", .29], ["högt", .15], ["lugnt", .10], ["tyst", .04]]
+    { cand: [["mattan", 1.5, 22917], ["soffan", 0.9, 30455], ["taket", 0.2, 18326], ["golvet", 0.0, 27190], ["bordet", -0.4, 15603]], rest: -11.5 },
+    { cand: [["och", 1.4, 3134], [".", 1.2, 13], ["spann", 0.3, 51208], ["medan", -0.1, 9877], ["hela", -0.6, 6412]], rest: -11.9 },
+    { cand: [["spann", 1.6, 51208], ["sov", 0.9, 14590], ["tittade", 0.4, 33781], ["väntade", -0.3, 47112], ["åt", -0.8, 5520]], rest: -11.9 },
+    { cand: [["nöjt", 1.4, 39574], [".", 1.2, 13], ["högt", 0.5, 21066], ["lugnt", 0.1, 44309], ["tyst", -0.8, 26833]], rest: -11.9 }
   ];
+  const SAMPLE_T = 0.8, SAMPLE_P = 0.9;
 
-  const PHASE_TEXT = [
-    "1. Texten delas upp i tokens, och varje token blir ett tal",
-    "2. Talen räknas genom modellens lager, där modellen väger ihop vad orden betyder tillsammans",
-    "3. Ut kommer en sannolikhet för varje möjlig nästa token",
-    "4. En token väljs och läggs till texten, sedan börjar allt om"
-  ];
+  // softmax över de fem kandidaterna + REST_COUNT övriga med samma typiska logit
+  function softmax(r, T) {
+    const m = Math.max(...r.cand.map(c => c[1]));
+    const e = r.cand.map(c => Math.exp((c[1] - m) / T));
+    const eRest = REST_COUNT * Math.exp((r.rest - m) / T);
+    const Z = e.reduce((a, b) => a + b, 0) + eRest;
+    return { p: e.map(x => x / Z), rest: eRest / Z };
+  }
+  // top-p: de troligaste kandidaterna tills summan når SAMPLE_P (vid temperatur SAMPLE_T)
+  function nucleus(r) {
+    const { p } = softmax(r, SAMPLE_T);
+    let cum = 0, n = 0;
+    while (n < p.length && cum < SAMPLE_P) { cum += p[n]; n++; } // kandidaterna är sorterade
+    return n;
+  }
+  // Avrundning till hela procent som summerar exakt till 100 (största rest)
+  function roundTo100(ps) {
+    const raw = ps.map(p => p * 100), fl = raw.map(Math.floor);
+    let left = 100 - fl.reduce((a, b) => a + b, 0);
+    raw.map((v, i) => [v - fl[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => fl[i]++);
+    return fl;
+  }
+  const num = (x, d = 1) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+
+  // ---------- Innehåll per nivå ----------
+  const CONTENT = {
+    1: {
+      title: "Hur en AI skriver text",
+      lead: "Den gissar ett ord i taget, om och om igen.",
+      chipsLabel: "Texten hittills",
+      netLabel: "Modellen räknar",
+      barsLabel: "Hur troligt är nästa ord?",
+      ids: false,
+      steps: [
+        ["read", "Modellen läser texten hittills"],
+        ["net", "Modellen räknar på vad som brukar komma härnäst"],
+        ["probs", "Den får fram hur troligt varje ord är"],
+        ["pick", "Det troligaste ordet läggs till, och allt börjar om"]
+      ],
+      manual: "Modellen skriver inte hela meningar på en gång, den gissar bara nästa ord, gång på gång. Den har lärt sig vad som brukar följa av att läsa enorma mängder text. Förenkling att nämna: egentligen är det inte hela ord utan ordbitar, och den väljer inte alltid det troligaste."
+    },
+    2: {
+      title: "Hur en språkmodell skriver text",
+      lead: "Modellen gissar en token i taget, och upprepar samma steg om och om igen.",
+      chipsLabel: "Text och tokens",
+      netLabel: "Modellens lager",
+      barsLabel: "Sannolikhet för nästa token",
+      ids: true,
+      pickNote: "Oftast väljs en av de troligaste – inte alltid den allra troligaste.",
+      steps: [
+        ["read", "Texten delas upp i tokens, och varje token blir ett tal"],
+        ["net", "Talen räknas genom modellens lager, där modellen väger ihop vad orden betyder tillsammans"],
+        ["probs", "Ut kommer en sannolikhet för varje möjlig nästa token"],
+        ["pick", "En token väljs och läggs till texten, sedan börjar allt om"]
+      ],
+      manual: "Texten delas i tokens som blir tal, talen räknas genom modellens lager, och ut kommer en sannolikhet för varje möjlig nästa token. En väljs, läggs till och allt börjar om. Förenklingar att nämna: nätverket är symboliskt (riktiga modeller har tiotals lager och miljarder parametrar), och token-ID:n är påhittade."
+    },
+    3: {
+      title: "Hur en språkmodell skriver text",
+      lead: "Generering är autoregressiv: en framåtpassning per token, sedan körs allt igen.",
+      chipsLabel: "Kontext: tokens, ID och embedding-vektorer",
+      netLabel: "Transformerblock × N <i>(symbol: 6 block – i verkligheten 30–100+ block)</i>",
+      barsLabel: "",
+      ids: true,
+      steps: [
+        ["embed", "Text → tokens → ID → embedding-vektorer"],
+        ["net", "Vektorerna passerar transformerblocken (attention + feed-forward)"],
+        ["logits", "Sista lagret ger en logit per token i vokabulären"],
+        ["softmax", "Softmax gör logits till sannolikheter"],
+        ["sample", "En token samplas, läggs till kontexten – och allt körs igen"]
+      ],
+      manual: "Visa att generering är autoregressiv: en framåtpassning per token, där hela kontexten (med cache) går in och en fördelning över hela vokabulären kommer ut. Logits blir sannolikheter via softmax, och sampling-inställningarna (temperatur, top-p) styr vilken token som väljs. Förenkling att nämna: bara fem kandidater visas (resten är summerade), token-ID:n och logits är påhittade men sannolikheterna är uträknade, och KV-cache och batchning tas inte upp."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  document.body.classList.add("n" + LEVEL);
+  const show = w => w === "." ? "”.”" : w; // en ensam punkt syns dåligt
+  const STEPS = C.steps;
+
+  // ---------- Fyll i texter ----------
+  document.getElementById("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  document.getElementById("back").href = HOME;
+  document.getElementById("title").textContent = C.title;
+  document.getElementById("lead").textContent = C.lead;
+  document.getElementById("chipsLabel").textContent = C.chipsLabel;
+  document.getElementById("netLabel").innerHTML = C.netLabel;
+  document.getElementById("manualText").textContent = C.manual;
 
   const AUTO_DELAY = 2300;   // ms mellan steg i autoläge (vid normal hastighet)
   const NET_DURATION = 1800; // ms för att passera lagren (vid normal hastighet)
   let speed = 1;             // faktor: större = långsammare
 
-  // --- Bygg nätverket ---
+  // ---------- Bygg nätverket ----------
   const net = document.getElementById("net");
   const NS = "http://www.w3.org/2000/svg";
   const LAYERS = 6, PER_LAYER = 5;
   const nodes = [], edges = [];
   const X = i => 70 + i * 108;
   const Y = j => 25 + j * 30;
-  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
   for (let i = 0; i < LAYERS - 1; i++)
     for (let a = 0; a < PER_LAYER; a++)
@@ -196,33 +309,6 @@
       nodes.push([i, c]);
     }
 
-  // --- Tillstånd ---
-  let toks = START.map(t => [t[0], t[1], false]);
-  let round = 0, phase = 0, running = false, animStart = 0, timer = null;
-  const chips = document.getElementById("chips");
-  const bars = document.getElementById("bars");
-
-  function drawChips() {
-    chips.innerHTML = toks.map(t =>
-      `<span class="chip${t[2] ? " new" : ""}">${t[0].replace(/ /g, "&nbsp;")}` +
-      `${phase === 0 || t[2] ? `<small>${t[1]}</small>` : ""}</span>`
-    ).join("");
-  }
-
-  function drawBars(show, win) {
-    bars.innerHTML = ROUNDS[round].map((c, k) =>
-      `<div class="br${win && k === 0 ? " win" : ""}">` +
-      `<span class="n">${c[0]}</span>` +
-      `<span class="t"><span class="f" style="transition-duration:${0.8 * speed}s"></span></span>` +
-      `<span class="p">${show ? Math.round(c[1] * 100) + "%" : ""}</span></div>`
-    ).join("");
-    if (show) {
-      void bars.offsetWidth; // tvinga omritning så att övergången syns
-      bars.querySelectorAll(".f").forEach((f, k) =>
-        f.style.width = (ROUNDS[round][k][1] * 200) + "%");
-    }
-  }
-
   function setNet(p) {
     const a = p * LAYERS;
     nodes.forEach(([i, c]) => {
@@ -237,68 +323,174 @@
     });
   }
 
+  let animStart = 0, netAnimating = false;
   function animateNet() {
-    if (phase !== 1) return;
+    if (!netAnimating) return;
     const p = Math.min(1, (performance.now() - animStart) / (NET_DURATION * speed));
     setNet(p);
-    if (p < 1) requestAnimationFrame(animateNet);
+    if (p < 1) requestAnimationFrame(animateNet); else netAnimating = false;
+  }
+
+  // ---------- Tillstånd ----------
+  // S är allt som behövs för att rita ett steg. Ögonblicksbilder av S sparas i hist.
+  const fresh = () => ({ toks: START.map(t => [t[0], t[1]]), round: 0, phase: 0 });
+  let S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const chips = document.getElementById("chips");
+  const bars = document.getElementById("bars");
+  const bk = document.getElementById("bk");
+
+  // En liten "vektor" per token (bara ett mönster, härlett ur ID:t)
+  function vecHTML(id) {
+    let h = "";
+    for (let k = 0; k < 6; k++) {
+      const v = ((id * (k + 3) * 2654435761) >>> 0) % 100 / 100;
+      h += `<i style="opacity:${(0.15 + 0.85 * v).toFixed(2)}"></i>`;
+    }
+    return `<span class="vec">${h}</span>`;
+  }
+
+  function drawChips(kind) {
+    const r = ROUNDS[S.round];
+    const list = S.toks.map(t => [t[0], t[1], false]);
+    if (kind === "pick" || kind === "sample") list.push([(r.cand[0][0] === "." ? "" : " ") + r.cand[0][0], r.cand[0][2], true]);
+    const first = kind === "read" || kind === "embed";
+    chips.innerHTML = list.map(t => {
+      const word = LEVEL === 1 ? t[0].trim() : t[0].replace(/ /g, "&nbsp;");
+      let extra = "";
+      if (C.ids && (first || t[2])) extra += `<small>${t[1]}</small>`;
+      if (kind === "embed") extra += vecHTML(t[1]);
+      return `<span class="chip${t[2] ? " new" : ""}">${word}${extra}</span>`;
+    }).join("");
+  }
+
+  // rows: [{name, cls, left, width, label, extra}] – widths i procent av spåret.
+  // Finns samma rader redan uppdateras de (mjuk övergång), annars byggs de om från noll.
+  function drawBars(rows, zeroLine) {
+    const key = rows.map(r => r.name).join("|") + (zeroLine ? "|z" : "");
+    const fresh = bars.dataset.key !== key;
+    if (fresh) {
+      bars.dataset.key = key;
+      bars.innerHTML = rows.map(r =>
+        `<div class="br"><span class="n"></span><span class="t">${zeroLine ? '<span class="z"></span>' : ""}` +
+        `<span class="f"></span><span class="x"></span></span><span class="p"></span></div>`).join("");
+      if (zeroLine) bars.querySelectorAll(".f").forEach(f => f.style.left = "50%");
+      void bars.offsetWidth; // tvinga omritning så att övergången syns
+    }
+    bars.querySelectorAll(".br").forEach((el, k) => {
+      const r = rows[k];
+      el.className = "br" + (r.cls ? " " + r.cls : "");
+      el.querySelector(".n").textContent = r.name;
+      el.querySelector(".p").textContent = r.label || "";
+      el.querySelector(".x").textContent = r.extra || "";
+      const f = el.querySelector(".f");
+      f.style.transitionDuration = (0.8 * speed) + "s";
+      f.style.left = (r.left || 0) + "%";
+      f.style.width = (r.width || 0) + "%";
+    });
+  }
+
+  function probRows(r, withRest, opts = {}) {
+    const sm = softmax(r, 1);
+    const ps = withRest ? [...sm.p, sm.rest] : sm.p;
+    const pct = withRest ? roundTo100(ps) : ps.map(p => Math.round(p * 100));
+    const nuc = opts.nucleus || 99;
+    const rows = r.cand.map((c, k) => ({
+      name: show(c[0]),
+      width: opts.empty ? 0 : ps[k] * 180,
+      label: opts.empty ? "" : pct[k] + " %",
+      cls: (opts.win && k === 0 ? "win" : "") + (k >= nuc ? " out" : "")
+    }));
+    if (withRest) rows.push({ name: "övriga ~100 000", cls: "rest" + (opts.nucleus ? " out" : ""),
+      width: opts.empty ? 0 : sm.rest * 180, label: opts.empty ? "" : pct[5] + " %" });
+    return rows;
+  }
+
+  function logitRows(r) {
+    const SCALE = 2; // halva spåret = 2 logit-enheter
+    const rows = r.cand.map(c => {
+      const w = Math.min(50, Math.abs(c[1]) / SCALE * 50);
+      return { name: show(c[0]), left: c[1] >= 0 ? 50 : 50 - w, width: w, label: num(c[1]) };
+    });
+    rows.push({ name: "övriga ~100 000", cls: "rest", left: 50, width: 0, label: num(r.rest),
+      extra: "var och en ungefär så här – långt utanför skalan" });
+    return rows;
   }
 
   function render() {
-    document.getElementById("ph").textContent = PHASE_TEXT[phase];
-    drawChips();
-    if (phase === 0) { setNet(0); drawBars(false); }
-    if (phase === 1) { animStart = performance.now(); animateNet(); drawBars(false); }
-    if (phase === 2) { setNet(1); drawBars(true, false); }
-    if (phase === 3) { drawBars(true, true); }
-  }
+    const [kind, text] = STEPS[S.phase];
+    const r = ROUNDS[S.round];
+    document.getElementById("ph").textContent = (S.phase + 1) + ". " + text;
+    drawChips(kind);
+    const note = document.getElementById("note");
+    const bl = document.getElementById("barsLabel");
+    note.innerHTML = "";
+    netAnimating = false;
+    if (kind === "net") { animStart = performance.now(); netAnimating = true; animateNet(); }
+    else setNet(kind === "read" || kind === "embed" ? 0 : 1);
 
-  // Historik så att man kan backa: en ögonblicksbild före varje steg
-  const hist = [];
-  const bk = document.getElementById("bk");
-
-  function step() {
-    hist.push({ toks: toks.map(t => [...t]), round, phase });
-    if (hist.length > 200) hist.shift();
-    bk.disabled = false;
-    toks.forEach(t => t[2] = false);
-    phase++;
-    if (phase === 4) {
-      const w = ROUNDS[round][0][0];
-      toks.push([(w === "." ? "" : " ") + w, Math.floor(1000 + Math.random() * 50000), true]);
-      round++;
-      phase = 0;
-      if (round >= ROUNDS.length) {
-        round = 0;
-        toks = START.map(t => [t[0], t[1], false]);
+    if (LEVEL < 3) {
+      bl.textContent = C.barsLabel;
+      drawBars(probRows(r, false, { empty: kind === "read" || kind === "net", win: kind === "pick" }));
+      if (kind === "pick" && C.pickNote) note.textContent = C.pickNote;
+    } else {
+      if (kind === "logits") {
+        bl.textContent = "Logits – råa poäng (kan vara negativa)";
+        drawBars(logitRows(r), true);
+      } else {
+        bl.textContent = kind === "embed" || kind === "net" ? "Utdata (räknas fram i nästa steg)" : "Sannolikhet efter softmax (summa 100 %)";
+        const nuc = kind === "sample" ? nucleus(r) : 0;
+        drawBars(probRows(r, true, { empty: kind === "embed" || kind === "net", win: kind === "sample", nucleus: nuc }));
+        if (kind === "softmax") note.innerHTML = "p<sub>i</sub> = e<sup>z<sub>i</sub></sup> / Σ e<sup>z<sub>j</sub></sup> &nbsp;– uträknat här över alla 100 000 tokens";
+        if (kind === "sample") {
+          const names = r.cand.slice(0, nuc).map(c => show(c[0])).join(", ");
+          note.innerHTML = `<b>Sampling: temperatur ${num(SAMPLE_T)}, top-p ${num(SAMPLE_P)}</b> → urval: ${names}. Dragningen blev: <b>${r.cand[0][0]}</b>`;
+        }
       }
     }
-    render();
   }
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    S.phase++;
+    if (S.phase === STEPS.length) {
+      const w = ROUNDS[S.round].cand[0];
+      S.toks.push([(w[0] === "." ? "" : " ") + w[0], w[2]]);
+      S.round++;
+      S.phase = 0;
+      if (S.round >= ROUNDS.length) S = fresh(); // börja om
+    }
+    render();
+    updateButtons();
+  }
+
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false); // backa = man vill förklara, så animationen pausas
+    render();
+    updateButtons();
+  }
+
+  function updateButtons() { bk.disabled = hist.length === 0; }
 
   function loop() {
     clearTimeout(timer);
     if (running) timer = setTimeout(() => { step(); loop(); }, AUTO_DELAY * speed);
   }
 
+  let started = false;
   function setRunning(on) {
     running = on;
     const pp = document.getElementById("pp");
-    if (on) pp.classList.remove("primary"); // startknappen blir en vanlig pausknapp
-    pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    if (on && !started) { started = true; pp.classList.remove("primary"); } // Starta blir Pausa/Spela
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
     loop();
   }
-
   function togglePlay() { setRunning(!running); }
-
-  function back() {
-    if (!hist.length) return;
-    const s = hist.pop();
-    toks = s.toks; round = s.round; phase = s.phase;
-    bk.disabled = hist.length === 0;
-    setRunning(false); // backa = man vill förklara, så animationen pausas
-    render();
-  }
 
   function setSpeed(btn) {
     speed = parseFloat(btn.dataset.speed);
@@ -310,17 +502,19 @@
   document.getElementById("nx").onclick = () => { step(); loop(); };
   document.getElementById("pp").onclick = togglePlay;
   bk.onclick = back;
-  bk.disabled = true;
+  // Släpp fokus efter klick, så att mellanslag inte "klickar" knappen igen
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
   document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code === "Space") { e.preventDefault(); togglePlay(); }
-    if (e.code === "ArrowLeft") back();
-    if (e.code === "Escape") location.href = "index.html";
-    if (e.code === "KeyM") { const m = document.getElementById("manual"); m.hidden = !m.hidden; }
-    if (e.code === "ArrowRight") { step(); loop(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = document.getElementById("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
   });
 
   render();
-  loop();
+  updateButtons();
 </script>
 </body>
 </html>
