@@ -6,15 +6,12 @@
 <title>LLM förklarad</title>
 <style>
   :root {
-    --text: #141413;
-    --text-2: #3d3c38;
-    --text-3: #5a5954;
-    --bg: #e6e4dc;
-    --surface: #ffffff;
-    --neutral: #e8e6de;
-    --border: #bfbcb1;
-    --purple: #5a4bd8;
-    --radius: .5rem;
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
   }
   /* Samma skalning som i animationerna: 1rem ≈ 22 px på 1920 px bredd */
   html { font-size: clamp(16px, 1.15vw, 32px); }
@@ -26,34 +23,42 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     line-height: 1.5;
   }
-  main { max-width: 68rem; margin: 0 auto; padding: 2.5rem 1.5rem 1rem; }
+  main { max-width: 68rem; margin: 0 auto; padding: 2rem 1.5rem 1rem; }
   h1 { font-size: 2.4rem; font-weight: 600; margin: 0 0 .25rem; }
-  .lead { color: var(--text-2); font-size: 1.25rem; margin: 0 0 2rem; max-width: 46rem; }
+  .lead { color: var(--text-2); font-size: 1.25rem; margin: 0 0 1.25rem; max-width: 46rem; }
+  h2.levels-title { font-size: 1rem; font-weight: 600; color: var(--text-3); margin: 0 0 .4rem; }
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .level {
+    font: inherit; text-align: left; cursor: pointer;
+    background: var(--surface); color: var(--text);
+    border: .12rem solid var(--border); border-radius: .75rem;
+    padding: .7rem 1.1rem .8rem;
+    transition: background .3s, border-color .3s;
+  }
+  .level:hover { background: var(--neutral); }
+  .level b { display: block; font-size: 1.2rem; font-weight: 600; }
+  .level span { display: block; font-size: .9rem; color: var(--text-2); }
+  .level kbd { float: right; margin-top: .2rem; }
+  .level.on { border-color: var(--purple); background: #eeebfc; }
+  .level.on b { color: var(--purple); }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
   .card {
     display: flex; flex-direction: column;
     background: var(--surface);
     border: 1px solid var(--border);
+    border-left: .35rem solid var(--purple);
     border-radius: .75rem;
     padding: 1.1rem 1.25rem 1.25rem;
     color: inherit; text-decoration: none;
-    min-height: 11rem;
+    min-height: 10rem;
   }
-  a.card { border-left: .35rem solid var(--purple); }
-  a.card:hover, a.card:focus-visible { background: #f4f2fd; outline: none; }
-  .num {
-    font-size: .85rem; font-weight: 600; color: var(--purple);
-    margin-bottom: .2rem;
-  }
-  .card h2 { font-size: 1.35rem; font-weight: 600; margin: 0 0 .4rem; }
+  .card:hover, .card:focus-visible { background: #f4f2fd; outline: none; }
+  .num { font-size: .85rem; font-weight: 600; color: var(--purple); margin-bottom: .2rem; }
+  .card h3 { font-size: 1.35rem; font-weight: 600; margin: 0 0 .4rem; }
   .card p { margin: 0; color: var(--text-2); font-size: 1rem; }
-  .card .status { margin-top: auto; padding-top: .75rem; font-size: .85rem; font-weight: 500; }
-  a.card .status { color: var(--purple); }
-  .card.soon { background: var(--neutral); border-style: dashed; }
-  .card.soon .num, .card.soon .status { color: var(--text-3); }
-  .card.soon h2, .card.soon p { color: var(--text-3); }
-  footer { margin-top: 1.5rem; font-size: .8rem; color: var(--text-3); }
-  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  .card .status { margin-top: auto; padding-top: .75rem; font-size: .85rem; font-weight: 500; color: var(--purple); }
+  footer { margin-top: 1.25rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; color: var(--text-3); }
 </style>
 </head>
 <body>
@@ -61,61 +66,96 @@
   <h1>Hur fungerar en språkmodell?</h1>
   <p class="lead">Sex korta animationer som förklarar, en sak i taget, vad som händer när en AI som ChatGPT eller Claude skriver text.</p>
 
-  <!--
-    Lägg till en ny animation: byt <div class="card soon"> mot
-    <a class="card" href="0X-namn.html"> och ändra statusraden till "Öppna →".
-  -->
+  <h2 class="levels-title">Välj nivå</h2>
+  <div class="levels" role="radiogroup" aria-label="Nivå">
+    <button class="level" data-niva="1" role="radio"><kbd>Q</kbd><b>Nybörjare</b><span>Inga förkunskaper. Vardagliga ord, inga fackuttryck.</span></button>
+    <button class="level" data-niva="2" role="radio"><kbd>W</kbd><b>Viss kunskap</b><span>Har använt ChatGPT eller Claude. Några fackord förklaras.</span></button>
+    <button class="level" data-niva="3" role="radio"><kbd>E</kbd><b>Kunnig</b><span>Vet en del om AI. Visar mekanismen och siffrorna.</span></button>
+  </div>
+
   <div class="grid">
     <a class="card" href="01-nasta-token.html">
       <span class="num">1</span>
-      <h2>Nästa token</h2>
+      <h3>Nästa token</h3>
       <p>Modellen gissar ett ord i taget, och upprepar samma steg om och om igen.</p>
       <span class="status">Öppna &rarr;</span>
     </a>
-    <div class="card soon">
+    <a class="card" href="02-tokenisering.html">
       <span class="num">2</span>
-      <h2>Tokenisering</h2>
+      <h3>Tokenisering</h3>
       <p>Hur text delas upp i bitar som blir tal.</p>
-      <span class="status">Kommer snart</span>
-    </div>
-    <div class="card soon">
+      <span class="status">Öppna &rarr;</span>
+    </a>
+    <a class="card" href="03-embeddings.html">
       <span class="num">3</span>
-      <h2>Embeddings</h2>
+      <h3>Embeddings</h3>
       <p>Ord som punkter i ett rum, där liknande ord hamnar nära varandra.</p>
-      <span class="status">Kommer snart</span>
-    </div>
-    <div class="card soon">
+      <span class="status">Öppna &rarr;</span>
+    </a>
+    <a class="card" href="04-attention.html">
       <span class="num">4</span>
-      <h2>Attention</h2>
+      <h3>Attention</h3>
       <p>Vilka ord modellen "tittar på" för att förstå sammanhanget.</p>
-      <span class="status">Kommer snart</span>
-    </div>
-    <div class="card soon">
+      <span class="status">Öppna &rarr;</span>
+    </a>
+    <a class="card" href="05-temperatur.html">
       <span class="num">5</span>
-      <h2>Temperatur</h2>
+      <h3>Temperatur</h3>
       <p>Ett reglage från förutsägbart till kreativt, och till slut kaotiskt.</p>
-      <span class="status">Kommer snart</span>
-    </div>
-    <div class="card soon">
+      <span class="status">Öppna &rarr;</span>
+    </a>
+    <a class="card" href="06-traning.html">
       <span class="num">6</span>
-      <h2>Träning</h2>
+      <h3>Träning</h3>
       <p>Gissa, jämför med facit, justera och upprepa, miljarder gånger.</p>
-      <span class="status">Kommer snart</span>
-    </div>
+      <span class="status">Öppna &rarr;</span>
+    </a>
   </div>
 
-  <footer>Tangenter: <kbd>1</kbd>–<kbd>6</kbd> öppnar en animation</footer>
+  <footer>Tangenter: <kbd>1</kbd>–<kbd>6</kbd> öppnar en animation · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> väljer nivå 1 / 2 / 3 · <kbd>F11</kbd> helskärm</footer>
 </main>
 
 <script>
-  // Sifferknapparna 1–6 öppnar motsvarande animation, om den finns
+  const NIVA_KEY = "llm-forklarad-niva";
+
+  // Nivå: först från adressen (?niva=), sedan senast valda, annars 1
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+
+  let level = readLevel();
+
+  function setLevel(n) {
+    level = n;
+    try { localStorage.setItem(NIVA_KEY, String(n)); } catch (e) { /* ignoreras */ }
+    document.querySelectorAll(".level").forEach(b => {
+      const on = +b.dataset.niva === n;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    document.querySelectorAll(".grid .card").forEach(a => {
+      a.href = a.getAttribute("href").split("?")[0] + "?niva=" + n;
+    });
+  }
+
+  document.querySelectorAll(".level").forEach(b => b.onclick = () => setLevel(+b.dataset.niva));
+
   document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= 6) {
-      const card = document.querySelectorAll(".grid .card")[n - 1];
-      if (card && card.href) location.href = card.href;
-    }
+    if (n >= 1 && n <= 6) location.href = document.querySelectorAll(".grid .card")[n - 1].href;
+    if (e.code === "KeyQ") setLevel(1);
+    if (e.code === "KeyW") setLevel(2);
+    if (e.code === "KeyE") setLevel(3);
   });
+
+  setLevel(level);
 </script>
 </body>
 </html>
