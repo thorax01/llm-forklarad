@@ -25,7 +25,7 @@ import tempfile, time, urllib.request, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "tools" / "screenshots"
 SIZES = [(1920, 1080), (2560, 1440)]
-PAGES = ["index.html", "01-nasta-token.html", "02-tokenisering.html",
+PAGES = ["index.html", "00-inledning.html", "01-nasta-token.html", "02-tokenisering.html",
          "03-embeddings.html", "04-attention.html", "05-temperatur.html",
          "06-traning.html", "07-fortraning.html", "08-eftertraning.html"]
 

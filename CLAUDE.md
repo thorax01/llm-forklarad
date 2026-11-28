@@ -14,6 +14,7 @@ i `BESLUT.md`.
 
 ```
 index.html              Startsida med nivåval och länkar
+00-inledning.html       Inledning: vad är en språkmodell?
 01-nasta-token.html     Animation 1 (finns – ska byggas ut med nivåer)
 02-tokenisering.html
 03-embeddings.html

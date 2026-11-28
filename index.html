@@ -24,8 +24,8 @@
     line-height: 1.5;
   }
   main { max-width: 68rem; margin: 0 auto; padding: 1.5rem 1.5rem 1rem; }
-  h1 { font-size: 2.4rem; font-weight: 600; margin: 0 0 .25rem; }
-  .lead { color: var(--text-2); font-size: 1.25rem; margin: 0 0 1.25rem; max-width: 46rem; }
+  h1 { font-size: 2.2rem; font-weight: 600; margin: 0 0 .2rem; }
+  .lead { color: var(--text-2); font-size: 1.15rem; margin: 0 0 1rem; }
   h2.levels-title { font-size: 1rem; font-weight: 600; color: var(--text-3); margin: 0 0 .4rem; }
   .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
   .level {
@@ -50,13 +50,24 @@
     border-radius: .75rem;
     padding: .9rem 1.1rem 1rem;
     color: inherit; text-decoration: none;
-    min-height: 9rem;
+    min-height: 8rem;
   }
   .card:hover, .card:focus-visible { background: #f4f2fd; outline: none; }
   .num { font-size: .85rem; font-weight: 600; color: var(--purple); margin-bottom: .2rem; }
-  .card h3 { font-size: 1.3rem; font-weight: 600; margin: 0 0 .4rem; }
-  .card p { margin: 0; color: var(--text-2); font-size: 1rem; }
-  .card .status { margin-top: auto; padding-top: .75rem; font-size: .85rem; font-weight: 500; color: var(--purple); }
+  .card h3 { font-size: 1.25rem; font-weight: 600; margin: 0 0 .3rem; }
+  .card p { margin: 0; color: var(--text-2); font-size: .95rem; }
+  .card .status { margin-top: auto; padding-top: .4rem; font-size: .85rem; font-weight: 500; color: var(--purple); }
+  .start {
+    display: flex; align-items: center; gap: 1rem;
+    background: var(--surface); border: 1px solid var(--border); border-left: .35rem solid var(--green);
+    border-radius: .75rem; padding: .55rem 1.1rem; margin-bottom: 1rem;
+    color: inherit; text-decoration: none;
+  }
+  .start:hover, .start:focus-visible { background: #eef6f2; outline: none; }
+  .start .num { color: var(--green); margin: 0; }
+  .start h3 { font-size: 1.2rem; font-weight: 600; margin: 0; }
+  .start p { margin: 0; color: var(--text-2); font-size: .95rem; flex: 1; }
+  .start .status { font-size: .85rem; font-weight: 500; color: var(--green); white-space: nowrap; }
   footer { margin-top: 1.25rem; font-size: .8rem; color: var(--text-3); }
   kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; color: var(--text-3); }
 </style>
@@ -73,6 +84,13 @@
     <button class="level" data-niva="3" role="radio"><kbd>E</kbd><b>Kunnig</b><span>Vet en del om AI. Visar mekanismen och siffrorna.</span></button>
     <button class="level" data-niva="4" role="radio"><kbd>R</kbd><b>Fördjupning</b><span>Vill se under huven. Hur det görs i praktiken.</span></button>
   </div>
+
+  <a class="start" id="start" href="00-inledning.html">
+    <span class="num">0</span>
+    <h3>Börja här: Vad är en språkmodell?</h3>
+    <p>Helheten först – och en karta över de åtta animationerna.</p>
+    <span class="status">Öppna &rarr;</span>
+  </a>
 
   <div class="grid">
     <a class="card" href="01-nasta-token.html">
@@ -125,7 +143,7 @@
     </a>
   </div>
 
-  <footer>Tangenter: <kbd>1</kbd>–<kbd>8</kbd> öppnar en animation · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> väljer nivå 1 / 2 / 3 / 4 · <kbd>F11</kbd> helskärm</footer>
+  <footer>Tangenter: <kbd>0</kbd> inledningen · <kbd>1</kbd>–<kbd>8</kbd> öppnar en animation · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> väljer nivå 1 / 2 / 3 / 4 · <kbd>F11</kbd> helskärm</footer>
 </main>
 
 <script>
@@ -152,7 +170,7 @@
       b.classList.toggle("on", on);
       b.setAttribute("aria-checked", on ? "true" : "false");
     });
-    document.querySelectorAll(".grid .card").forEach(a => {
+    document.querySelectorAll(".grid .card, .start").forEach(a => {
       a.href = a.getAttribute("href").split("?")[0] + "?niva=" + n;
     });
   }
@@ -163,6 +181,7 @@
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const n = parseInt(e.key, 10);
     if (n >= 1 && n <= 8) location.href = document.querySelectorAll(".grid .card")[n - 1].href;
+    if (n === 0) location.href = document.getElementById("start").href;
     if (e.code === "KeyQ") setLevel(1);
     if (e.code === "KeyW") setLevel(2);
     if (e.code === "KeyE") setLevel(3);

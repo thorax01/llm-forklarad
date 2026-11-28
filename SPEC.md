@@ -30,14 +30,82 @@ Utgå från nuvarande `index.html` och lägg till nivåval.
   - **Fördjupning** – "Vill se under huven. Hur det görs i praktiken."
   - Vald knapp markeras tydligt (lila ram och ljuslila bakgrund).
     Förvald: senast valda (localStorage), annars Nybörjare.
+- **Ett brett kort överst, "Börja här"**, som leder till inledningen
+  (animation 0), ovanför de åtta korten.
 - **Åtta kort**, alla länkade, i fyra kolumner (två rader) så att allt ryms.
   Länkarna får `?niva=<vald nivå>` och uppdateras direkt när nivån byts.
   - 7. **Förträning** – "Hur modellen lär sig språk genom att läsa enorma
     mängder text."
   - 8. **Efterträning** – "Hur en textgissare blir en hjälpsam assistent."
 - Kortens beskrivning är densamma för alla nivåer (den beskriver ämnet).
-- **Tangenter:** 1–8 öppnar animation. Q / W / E / R väljer nivå 1 / 2 / 3 / 4.
+- **Tangenter:** 0 öppnar inledningen, 1–8 öppnar animation. Q / W / E / R väljer nivå 1 / 2 / 3 / 4.
   Visa i tangentraden.
+
+---
+
+## 0. Inledning – `00-inledning.html`
+
+**Idé:** En språkmodell är ett program som har lärt sig hur text brukar
+fortsätta, och som skriver genom att gissa nästa bit – om och om igen.
+
+**Bild (alla nivåer):** Överst en chatt: frågan "Vad är huvudstaden i
+Sverige?" och svaret "Huvudstaden i Sverige är Stockholm." I mitten en
+kedja av rutor som visar vad som händer under ytan, med en pil tillbaka
+("om och om igen"); varje ruta har en liten etikett med numret på den
+animation som förklarar den delen. Underst en panel som byts per steg.
+
+**Inga uträknade siffror.** Storleksordningar (nivå 4) märks som ungefärliga.
+
+**Steg (alla nivåer, texten anpassas efter nivå):**
+1. "Du skriver – modellen svarar" (chatten)
+2. "Under ytan: texten blir tal, talen räknas, ut kommer nästa ord – om och
+   om igen" (kedjan tänds ruta för ruta, svaret byggs ord för ord)
+3. "Kunskapen kommer från träning på enorma mängder text" (förträning →
+   efterträning, med hänvisning till animation 6–8)
+4. "Vad en språkmodell inte är" (tre rutor: ingen databas, ingen människa,
+   inte alltid rätt – den kan låta säker men ha fel)
+5. "Karta över serien" (de åtta animationerna i logisk ordning, klickbara:
+   Så skriver modellen: 2 → 3 → 4 → 1 → 5. Så lär den sig: 6 → 7 → 8)
+
+### Nivå 1 – Nybörjare
+- Kedjan: "Din text → Bitar som blir tal → Modellen räknar → Nästa ord".
+- Inga fackord. "Ord" i stället för "token".
+- **Talarmanual:** En språkmodell är ett program som har läst enormt mycket
+  text och lärt sig hur text brukar fortsätta. Den svarar genom att gissa
+  ett ord i taget. Förenkling: varje del förklaras i en egen animation – här
+  ser vi bara helheten.
+
+### Nivå 2 – Viss kunskap
+- Kedjan: "Text → Tokens → Modellens lager → Sannolikheter → Nästa token".
+- Orden **token**, **modell** och **träning**.
+- **Talarmanual:** Texten delas i tokens som blir tal, modellen räknar fram
+  en sannolikhet för varje möjlig nästa token, och en väljs – om och om igen.
+  Kunskapen kommer från förträning på stora mängder text och efterträning
+  till assistent. Förenkling: detaljerna kommer i animation 1–8.
+
+### Nivå 3 – Kunnig
+- Kedjan: "Text → Tokens → Embeddings → Transformerblock × N → Softmax →
+  Nästa token".
+- Begreppen **transformer**, **parametrar** och **kontextfönster** (steg 4:
+  "ser bara en begränsad mängd text åt gången").
+- **Talarmanual:** En LLM är en transformer som autoregressivt förutsäger
+  nästa token; parametrarna (vikterna) är inlärda genom gradientnedstigning
+  på nästa-token-målet. Den har ingen separat kunskapsdatabas – kunskapen
+  finns utsmetad i vikterna. Förenkling: varje steg i kedjan har sin egen
+  animation.
+
+### Nivå 4 – Fördjupning
+- Som nivå 3, plus storleksordningar (märkta "ungefär"): miljarder till
+  biljoner parametrar, kontextfönster på 100 000 tokens eller mer, och
+  förträning på över 10 biljoner tokens.
+- Steg 2 visar uppbyggnaden: embedding-tabell → transformerblock × N
+  (attention + feed-forward, med KV-cache vid generering) → utdatalager →
+  softmax.
+- Steg 5: kartan anger vad nivå 4 fördjupar i varje animation.
+- **Talarmanual:** Under huven är det samma enkla slinga – en framåtpassning
+  per token – men i enorm skala, och med optimeringar som KV-cache. Skalan
+  förklarar både förmågan och kostnaden. Förenkling: siffrorna är
+  storleksordningar och varierar mycket mellan modeller.
 
 ---
 
