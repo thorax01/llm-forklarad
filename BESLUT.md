@@ -171,3 +171,32 @@ vad, varför, vilken fil.
 - **Reglaget glider mjukt mellan lägena** när man stegar (värdet uppdateras
   ruta för ruta med requestAnimationFrame; inga CSS-övergångar startas så).
   (`05-temperatur.html`)
+
+## Animation 6 – Träning
+
+- **Modellen har en delad del och en egen del per mening:** logits för en
+  mening = b + h[mening]. De fem parametrarna i b är rattarna i bilden
+  ("rattarna är gemensamma"), och varje mening har ändå egna logits. Med
+  helt separata logits blir problemet konvext utan konflikt, och då
+  överskjuter η = 2,0 aldrig, vilket SPEC kräver att det ska göra. Med den
+  delade delen drar "mattan"-meningarna b mot "mattan", så att förlusten för
+  "Vi satt i" skjuter upp till 4,08 vid η = 2,0. Varje steg följer SPEC
+  exakt: softmax → L = −log p(facit) → ∂L/∂z = p − y → både b och h
+  flyttas med η · (p − y). (`06-traning.html`)
+- **Snabbspolningen kör verkligen upp till 10 000 träningssteg** (de tre
+  meningarna i tur och ordning). Kurvan ritas från förlustvärden som sparas
+  med logaritmiska mellanrum, med logaritmisk x-axel så att början syns.
+  Räknaren följer samma skala. Det gäller på alla nivåer; nivå 1 visar inga
+  siffror. (`06-traning.html`)
+- **Kurvan visar förlusten för varje träningssteg** (den mening som tränades
+  just då), därför är den hackig i början. (`06-traning.html`)
+- **Förlusten räknas när facit visas (fas 3), och punkten läggs på kurvan
+  när rattarna vrids (fas 4)**, eftersom det är där träningssteget tas.
+  (`06-traning.html`)
+- **Inlärningstakten (nivå 3) är tre knappar** som hastighetsknapparna. Ett
+  nytt värde gäller från nästa uppdatering och behålls när animationen
+  börjar om. (`06-traning.html`)
+- **Ett litet symboliskt nät visas ovanför rattarna** ("Under nätverket:
+  några rattar" i SPEC). Rattarnas vinkel är b-värdet. (`06-traning.html`)
+- **Sista steget på nivå 2–3 heter "Och sedan?"**, och SPEC:s avslutande
+  text visas i en blå ruta under bilden. (`06-traning.html`)

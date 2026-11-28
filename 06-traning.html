@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM förklarad – 6. Träning</title>
+<!--
+  Animation 6: Träning
+  Innehållet för alla tre nivåer finns i CONTENT i skriptet längst ner.
+  Talarmanualen visas med tangenten M.
+-->
+<style>
+  :root {
+    --text: #141413; --text-2: #3d3c38; --text-3: #5a5954;
+    --bg: #e6e4dc; --surface: #ffffff; --neutral: #e8e6de; --border: #bfbcb1;
+    --accent-bg: #d2e5fa; --accent-text: #063a70;
+    --purple: #5a4bd8; --purple-light: #a39bf0;
+    --gray-node: #a3a197; --gray-line: #6f6e68;
+    --green: #0e8a5f; --radius: .5rem;
+  }
+  html { font-size: clamp(16px, 1.15vw, 32px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem 1.5rem .75rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+  .back { font-size: .85rem; color: var(--text-3); text-decoration: none; }
+  .back:hover { color: var(--purple); text-decoration: underline; }
+  .badge { font-size: .85rem; color: var(--text-3); }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 .15rem; }
+  .lead { color: var(--text-2); font-size: 1.1rem; margin: 0 0 1rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+  button {
+    font: inherit; font-size: .9rem;
+    padding: .3rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--neutral); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #4a3cc4; }
+  button:disabled { opacity: .4; cursor: default; background: transparent; transform: none; }
+  .speed { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; }
+  .speed span { font-size: .85rem; color: var(--text-3); margin-right: .25rem; }
+  .speed button { padding: .2rem .6rem; font-size: .85rem; }
+  .speed button.on, .eta button.on { background: var(--accent-bg); color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+  #ph { font-size: 1.25rem; font-weight: 500; color: var(--text); margin: 0 0 .75rem; min-height: 1.5em; }
+  .label { font-size: .85rem; font-weight: 500; color: var(--text-3); margin: 0 0 .3rem; }
+  footer { margin-top: .75rem; font-size: .8rem; color: var(--text-3); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--surface); border: 1px solid var(--border); border-radius: .25rem; padding: 0 .25rem; }
+  #manual {
+    margin-top: .75rem;
+    background: #fff8e1;
+    border: 1px solid #d9b44a;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    font-size: 1rem;
+  }
+  #manual h2 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; color: #6b5300; }
+  #manual p { margin: 0; }
+
+  /* ---- Träning ---- */
+  #stage { display: grid; grid-template-columns: 16rem 1fr 18rem; gap: 1.5rem; align-items: start; }
+  .ex { font-size: 1.5rem; background: var(--neutral); border-radius: var(--radius); padding: .5rem .8rem; line-height: 1.35; }
+  .ex .gap { display: inline-block; min-width: 4.2rem; border-bottom: .12rem solid var(--gray-line); text-align: center; color: var(--green); font-weight: 600; }
+  .facit { font-size: .95rem; color: var(--text-2); margin: .35rem 0 0; min-height: 1.5em; }
+  .facit b { color: var(--green); }
+  .model { margin-top: .9rem; }
+  #net { display: block; width: 100%; height: auto; }
+  .knobs { display: flex; justify-content: space-between; margin-top: .3rem; }
+  .knob { display: flex; flex-direction: column; align-items: center; width: 3rem; }
+  .knob svg { width: 2.4rem; height: 2.4rem; display: block; }
+  .knob .ptr { transition: transform .7s ease-in-out; transform-origin: 20px 20px; }
+  .knob span { font-size: .65rem; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: center; line-height: 1.25; }
+  .knobs.moving .knob circle.ring { stroke: var(--purple); }
+  .eta { display: flex; align-items: center; gap: .25rem; margin-top: .6rem; font-size: .85rem; color: var(--text-3); }
+  .eta button { padding: .1rem .5rem; font-size: .85rem; }
+  .n1 .eta, .n2 .eta { display: none; }
+
+  .br { display: flex; align-items: center; gap: .5rem; font-size: 1.05rem; margin: .3rem 0; }
+  .br .n { width: 5.2rem; text-align: right; color: var(--text-2); }
+  .br .t { flex: 1; height: 1.2rem; background: var(--neutral); border-radius: .25rem; overflow: hidden; position: relative; }
+  .br .f { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--purple); transition: width .7s; }
+  .br .p { width: 3.2rem; color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
+  .br .g { width: 6rem; height: 1rem; position: relative; }
+  .br .g .zl { position: absolute; left: 50%; top: -.1rem; bottom: -.1rem; width: 1px; background: var(--gray-line); }
+  .br .g .gb { position: absolute; top: .15rem; bottom: .15rem; background: var(--purple-light); transition: left .5s, width .5s; }
+  .br .gv { width: 3.2rem; font-family: ui-monospace, Consolas, monospace; font-size: .75rem; color: var(--text-3); text-align: right; }
+  .br.target { outline: .12rem solid var(--green); outline-offset: .15rem; border-radius: .2rem; }
+  .br.target .n { color: var(--green); font-weight: 700; }
+  .br.target .f { background: var(--green); }
+  .n1 .br .g, .n1 .br .gv, .n2 .br .g, .n2 .br .gv { display: none; }
+  .ghead { display: flex; gap: .5rem; font-size: .75rem; color: var(--text-3); }
+  .ghead .sp { flex: 1; } .ghead .g { width: 9.7rem; text-align: center; }
+  .n1 .ghead, .n2 .ghead { display: none; }
+  .info { margin: .6rem 0 0; font-size: 1rem; color: var(--text-2); min-height: 3em; }
+  .info b { color: var(--purple); font-variant-numeric: tabular-nums; }
+  .info .gr { color: var(--green); font-weight: 600; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; }
+
+  #curve { display: block; width: 100%; height: auto; }
+  #curve .ax { stroke: var(--gray-line); stroke-width: 1; }
+  #curve .tick { font-size: 11px; fill: var(--text-3); }
+  #curve .axl { font-size: 12px; fill: var(--text-3); }
+  #curve .line { fill: none; stroke: var(--purple); stroke-width: 2.5; stroke-linejoin: round; }
+  #curve .ff { fill: none; stroke: var(--purple); stroke-width: 2.5; stroke-linejoin: round; }
+  #curve .dot { fill: var(--purple); }
+  .counter { font-size: 1.05rem; margin: .3rem 0 0; color: var(--text-2); min-height: 1.6em; font-variant-numeric: tabular-nums; }
+  .counter b { color: var(--purple); }
+  .final { margin: .9rem 0 0; font-size: 1.1rem; color: var(--text); background: var(--accent-bg); color: var(--accent-text); border-radius: var(--radius); padding: .5rem .9rem; transition: opacity .5s; }
+  .gone { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" id="back" href="index.html">&larr; Alla animationer</a>
+    <span class="badge" id="badge"></span>
+  </div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="pp" class="primary" aria-label="Starta, pausa eller spela">&#9654; Starta</button>
+      <button id="bk">&#9664; Föregående</button>
+      <button id="nx">Nästa steg &#9654;</button>
+      <div class="speed" role="group" aria-label="Hastighet">
+        <span>Hastighet</span>
+        <button data-speed="1.7">Långsam</button>
+        <button data-speed="1" class="on">Normal</button>
+        <button data-speed="0.6">Snabb</button>
+      </div>
+    </div>
+    <p id="ph"></p>
+
+    <div id="stage">
+      <div>
+        <p class="label">Träningsexempel</p>
+        <div class="ex" id="ex"></div>
+        <p class="facit" id="facit"></p>
+        <div class="model">
+          <p class="label" id="modelLabel"></p>
+          <svg id="net" viewBox="0 0 300 70" aria-hidden="true"></svg>
+          <div class="knobs" id="knobs"></div>
+          <div class="eta" role="group" aria-label="Inlärningstakt">
+            <span>Inlärningstakt η</span>
+            <button data-eta="0.1">0,1</button><button data-eta="0.5">0,5</button><button data-eta="2">2,0</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="label" id="barsLabel"></p>
+        <div class="ghead"><span class="sp"></span><span class="g">∂L/∂z = p − y</span></div>
+        <div id="bars"></div>
+        <div class="info" id="info"></div>
+      </div>
+      <div>
+        <p class="label" id="curveLabel"></p>
+        <svg id="curve" viewBox="0 0 300 200" role="img" aria-label="Kurva över hur fel modellen gissar"></svg>
+        <p class="counter" id="counter"></p>
+      </div>
+    </div>
+    <p class="final gone" id="final"></p>
+  </div>
+
+  <aside id="manual" hidden>
+    <h2>Talarmanual</h2>
+    <p id="manualText"></p>
+  </aside>
+
+  <footer>Tangenter: <kbd>mellanslag</kbd> starta/pausa · <kbd>&larr;</kbd> föregående steg · <kbd>&rarr;</kbd> nästa steg · <kbd>M</kbd> talarmanual · <kbd>Esc</kbd> alla animationer</footer>
+</main>
+
+<script>
+  // ---------- Nivå (samma kod i alla filer) ----------
+  const NIVA_KEY = "llm-forklarad-niva";
+  const LEVEL_NAMES = { 1: "Nybörjare", 2: "Viss kunskap", 3: "Kunnig" };
+  function readLevel() {
+    const q = new URLSearchParams(location.search).get("niva");
+    if (["1", "2", "3"].includes(q)) return +q;
+    try {
+      const s = localStorage.getItem(NIVA_KEY);
+      if (["1", "2", "3"].includes(s)) return +s;
+    } catch (e) { /* file:// kan sakna localStorage */ }
+    return 1;
+  }
+  const LEVEL = readLevel();
+  try { localStorage.setItem(NIVA_KEY, String(LEVEL)); } catch (e) { /* ignoreras */ }
+  const HOME = "index.html?niva=" + LEVEL;
+  document.body.classList.add("n" + LEVEL);
+
+  // ---------- En riktig liten modell ----------
+  // Kandidater (samma som i animation 1). Varje mening har egna logits z = b + h[mening]:
+  //   b = fem gemensamma parametrar (rattarna i bilden), h = meningens egna parametrar.
+  // Ett träningssteg: p = softmax(z), L = −log p(facit), ∂L/∂z = p − y, och både b och h
+  // flyttas: b −= η·(p − y), h −= η·(p − y). Allt nedan räknas ut; inget är hårdkodat.
+  const WORDS = ["mattan", "soffan", "taket", "golvet", "bordet"];
+  const SENTS = [
+    { text: "Katten satt på", y: 0 },
+    { text: "Hunden låg på", y: 0 },
+    { text: "Vi satt i", y: 1 }
+  ];
+  // Startvärden: nästan jämn fördelning, där rätt ord har lågt värde
+  const H0 = [[-0.6, 0.1, 0.0, 0.05, -0.05], [-0.5, 0.0, 0.1, 0.0, 0.05], [0.05, -0.6, 0.1, 0.0, 0.1]];
+  const FF_STEPS = 10000;
+
+  const softmax = z => { const m = Math.max(...z), e = z.map(x => Math.exp(x - m)), s = e.reduce((a, b) => a + b, 0); return e.map(x => x / s); };
+  const logits = (st, s) => st.b.map((bi, i) => bi + st.h[s][i]);
+  function trainStep(st, s, eta) {
+    const p = softmax(logits(st, s)), y = SENTS[s].y;
+    const L = -Math.log(p[y]);
+    const g = p.map((pi, i) => pi - (i === y ? 1 : 0));
+    for (let i = 0; i < 5; i++) { st.b[i] -= eta * g[i]; st.h[s][i] -= eta * g[i]; }
+    return { p, L, g };
+  }
+  const num = (x, d = 2) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+  const numL = L => L < 0.001 ? "< 0,001" : num(L, L < 0.1 ? 3 : 2); // små förluster med fler decimaler
+
+  // ---------- Innehåll per nivå ----------
+  const CONTENT = {
+    1: {
+      title: "Hur en AI lär sig",
+      lead: "Gissa, jämför med facit, justera lite – och upprepa väldigt många gånger.",
+      modelLabel: "Modellen och dess rattar",
+      barsLabel: "Modellens gissning",
+      curveLabel: "Hur fel den gissar",
+      phases: ["Modellen får en mening där sista ordet saknas", "Den gissar", "Facit visas: {facit}",
+               "Den hade fel – rattarna vrids lite", "Nästa gång gissar den lite bättre"],
+      ff: "…och så miljarder gånger",
+      manual: "Modellen lär sig inte av regler utan genom att gissa och rättas, om och om igen, på enorma mängder text. Varje gång justeras den en liten bit åt rätt håll. Det som händer här är en riktig, pytteliten uträkning. Förenkling att nämna: en riktig modell har miljarder rattar och tränas på biljoner ord."
+    },
+    2: {
+      title: "Träning",
+      lead: "Förlusten mäter hur fel gissningen var, och vikterna justeras så att den minskar.",
+      modelLabel: "Modellen och några av dess vikter",
+      barsLabel: "Modellens gissning (sannolikheter)",
+      curveLabel: "Förlust (loss)",
+      phases: ["Modellen får en mening där sista ordet saknas", "Den gissar", "Facit visas: {facit}",
+               "Den hade fel – vikterna justeras lite", "Nästa gång gissar den lite bättre"],
+      ff: "…och så miljarder gånger",
+      final: "Sedan finjusteras modellen med exempel på bra svar och med mänsklig återkoppling.",
+      manual: "Förlusten mäter hur fel gissningen var, och vikterna (parametrarna) justeras så att förlusten minskar. Det upprepas över enorma mängder text tills modellen gissar bra. Förlusten och kurvan är uträknade från en pytteliten modell, och snabbspolningen kör verkligen 10 000 steg. Förenkling att nämna: efter grundträningen kommer ytterligare steg (finjustering, mänsklig återkoppling) som formar hur den svarar."
+    },
+    3: {
+      title: "Träning med gradientnedstigning",
+      lead: "Korsentropi på nästa token, gradienten p − y och ett litet steg nedför.",
+      modelLabel: "Parametrar b (delas av alla meningar)",
+      barsLabel: "p = softmax(z)",
+      curveLabel: "Korsentropi L per steg",
+      phases: ["Ett träningsexempel: kontext och facit-token", "Framåtpassning: p = softmax(z)",
+               "Facit {facit}: L = −log p(facit)", "Bakåtpassning och uppdatering: z ← z − η · ∂L/∂z",
+               "Ny framåtpassning: förlusten har minskat"],
+      ff: "…och så miljarder gånger (här: 10 000 steg)",
+      final: "Förträning (nästa-token-prediktion) → finjustering (SFT) → förstärkningsinlärning från återkoppling.",
+      manual: "Korsentropiförlust på nästa token, gradienten ∂L/∂z = p − y backpropageras och parametrarna uppdateras med gradientnedstigning. För hög inlärningstakt ger instabil träning – prova η = 2,0 och se förlusten för ”Vi satt i” skjuta i höjden när de delade parametrarna dras mot ”mattan”. Förenkling att nämna: här uppdateras logits direkt (en delad del och en del per mening) i stället för vikter i ett djupt nät, utan batchar och optimerare som Adam."
+    }
+  };
+  const C = CONTENT[LEVEL];
+  // Steglista: tre rundor à fem faser, sedan snabbspolning (och på nivå 2–3 en avslutning)
+  const STEPS = [];
+  for (let r = 0; r < 3; r++) for (let ph = 0; ph < 5; ph++) STEPS.push({ kind: "phase", r, ph });
+  STEPS.push({ kind: "ff" });
+  if (C.final) STEPS.push({ kind: "final" });
+
+  const $ = id => document.getElementById(id);
+  $("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
+  $("back").href = HOME;
+  $("title").textContent = C.title;
+  $("lead").textContent = C.lead;
+  $("manualText").textContent = C.manual;
+  $("modelLabel").textContent = C.modelLabel;
+  $("barsLabel").textContent = C.barsLabel;
+  $("curveLabel").textContent = C.curveLabel;
+
+  const AUTO_DELAY = 2600;
+  let speed = 1;
+
+  // ---------- Bygg nät, rattar, staplar och kurvans axlar ----------
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e); return e;
+  }
+  (function buildNet() {
+    const net = $("net"), X = i => 30 + i * 80, Y = j => 12 + j * 15;
+    for (let i = 0; i < 3; i++) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++)
+      el("line", { x1: X(i), y1: Y(a), x2: X(i + 1), y2: Y(b), stroke: "#6f6e68", "stroke-width": .5, opacity: .4 }, net);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+      el("circle", { cx: X(i), cy: Y(j), r: 4.5, fill: "#a39bf0" }, net);
+  })();
+  $("knobs").innerHTML = WORDS.map((w, i) => `<div class="knob"><svg viewBox="0 0 40 40">` +
+    `<circle class="ring" cx="20" cy="20" r="16" fill="#fff" stroke="#bfbcb1" stroke-width="2"/>` +
+    `<g class="ptr"><line x1="20" y1="20" x2="20" y2="7" stroke="#5a4bd8" stroke-width="3" stroke-linecap="round"/></g>` +
+    `<circle cx="20" cy="20" r="2.5" fill="#5a4bd8"/></svg><span></span></div>`).join("");
+  $("bars").innerHTML = WORDS.map(w => `<div class="br"><span class="n">${w}</span><span class="t"><span class="f"></span></span>` +
+    `<span class="p"></span><span class="g"><span class="zl"></span><span class="gb"></span></span><span class="gv"></span></div>`).join("");
+
+  // Kurva: x = log10(steg) (1 … 10 000), y = förlust
+  const CW = 300, CH = 200, PL = 34, PR = 8, PT = 10, PB = 30;
+  const YMAX = 4.5;
+  const cx = step => PL + (CW - PL - PR) * Math.log10(step) / Math.log10(FF_STEPS);
+  const cy = L => PT + (CH - PT - PB) * (1 - Math.min(L, YMAX) / YMAX);
+  (function buildAxes() {
+    const c = $("curve");
+    el("line", { class: "ax", x1: PL, y1: PT, x2: PL, y2: CH - PB }, c);
+    el("line", { class: "ax", x1: PL, y1: CH - PB, x2: CW - PR, y2: CH - PB }, c);
+    if (LEVEL === 1) {
+      el("text", { class: "axl", x: PL - 6, y: PT + 8, "text-anchor": "end" }, c).textContent = "fel";
+      el("text", { class: "axl", x: CW - PR, y: CH - 10, "text-anchor": "end" }, c).textContent = "tid →";
+    } else {
+      [0, 1, 2, 3, 4].forEach(v => el("text", { class: "tick", x: PL - 5, y: cy(v) + 4, "text-anchor": "end" }, c).textContent = v);
+      [[1, "1"], [10, "10"], [100, "100"], [1000, "1 000"], [10000, "10 000"]].forEach(([s, t]) =>
+        el("text", { class: "tick", x: cx(s), y: CH - PB + 14, "text-anchor": s === 1 ? "start" : s === 10000 ? "end" : "middle" }, c).textContent = t);
+      el("text", { class: "axl", x: (PL + CW) / 2, y: CH - 2, "text-anchor": "middle" }, c).textContent = "träningssteg (logaritmisk skala)";
+    }
+  })();
+  const curveLine = el("polyline", { class: "line", points: "" }, $("curve"));
+  const curveFF = el("polyline", { class: "ff", points: "" }, $("curve"));
+  const dotsG = el("g", {}, $("curve"));
+
+  // ---------- Tillstånd ----------
+  // S: parametrar, var vi är, förlusthistorik (steg, L) och inlärningstakt. Sparas som ögonblicksbilder.
+  const fresh = () => ({ i: 0, b: [0, 0, 0, 0, 0], h: H0.map(r => r.slice()), losses: [], ffLosses: [], steps: 0,
+                         eta: S0eta(), last: null, before: null });
+  function S0eta() { return (typeof S !== "undefined" && S) ? S.eta : 0.5; }
+
+  // Det som händer när man går IN i ett steg (ändrar modellen)
+  function enter(st) {
+    const sp = STEPS[st.i];
+    if (sp.kind === "phase") {
+      const s = sp.r;
+      if (sp.ph === 1) st.before = softmax(logits(st, s));
+      if (sp.ph === 2) {
+        const p = softmax(logits(st, s)), y = SENTS[s].y;
+        st.last = { L: -Math.log(p[y]), p, g: p.map((pi, k) => pi - (k === y ? 1 : 0)) };
+      }
+      if (sp.ph === 3) {
+        const r = trainStep(st, s, st.eta);
+        st.steps++;
+        st.losses.push([st.steps, r.L]);
+      }
+    }
+    if (sp.kind === "ff") {
+      // Fortsätt träna på de tre meningarna i tur och ordning upp till 10 000 steg (på riktigt)
+      const pts = [];
+      let nextMark = st.steps + 1;
+      for (let t = st.steps + 1; t <= FF_STEPS; t++) {
+        const r = trainStep(st, (t - 1) % 3, st.eta);
+        if (t >= nextMark || t === FF_STEPS) { pts.push([t, r.L]); nextMark = Math.ceil(t * 1.04) + 1; }
+      }
+      st.steps = FF_STEPS;
+      st.ffLosses = pts;
+    }
+  }
+
+  // ---------- Ritning ----------
+  function setBars(p, target, g) {
+    document.querySelectorAll("#bars .br").forEach((row, i) => {
+      const f = row.querySelector(".f");
+      f.style.transitionDuration = (0.7 * speed) + "s";
+      f.style.width = p ? (p[i] * 100) + "%" : "0%";
+      row.querySelector(".p").textContent = p ? Math.round(p[i] * 100) + " %" : "";
+      row.classList.toggle("target", target === i);
+      const gb = row.querySelector(".gb");
+      const gv = g ? g[i] : 0;
+      gb.style.left = (gv < 0 ? 50 + gv * 50 : 50) + "%";
+      gb.style.width = Math.abs(gv) * 50 + "%";
+      row.querySelector(".gv").textContent = g ? num(gv) : "";
+    });
+  }
+
+  function setKnobs(b, moving) {
+    document.querySelectorAll("#knobs .knob").forEach((k, i) => {
+      const ptr = k.querySelector(".ptr");
+      ptr.style.transitionDuration = (0.7 * speed) + "s";
+      ptr.style.transform = `rotate(${Math.max(-150, Math.min(150, b[i] * 45))}deg)`;
+      k.querySelector("span").innerHTML = LEVEL === 1 ? "" : (LEVEL === 3 ? `${WORDS[i]}<br>${num(b[i], 1)}` : WORDS[i]);
+    });
+    $("knobs").classList.toggle("moving", !!moving);
+  }
+
+  function drawCurve(animateFF) {
+    const pts = S.losses.map(([s, L]) => `${cx(s).toFixed(1)},${cy(L).toFixed(1)}`);
+    curveLine.setAttribute("points", pts.join(" "));
+    dotsG.innerHTML = "";
+    S.losses.forEach(([s, L]) => el("circle", { class: "dot", cx: cx(s), cy: cy(L), r: 3.5 }, dotsG));
+    const last = S.losses[S.losses.length - 1];
+    const ff = S.ffLosses.length ? [last, ...S.ffLosses].filter(Boolean) : [];
+    curveFF.setAttribute("points", ff.map(([s, L]) => `${cx(s).toFixed(1)},${cy(L).toFixed(1)}`).join(" "));
+    curveFF.style.transition = "none";
+    if (ff.length && animateFF) {
+      const len = curveFF.getTotalLength();
+      curveFF.style.strokeDasharray = len; curveFF.style.strokeDashoffset = len;
+      void curveFF.getBoundingClientRect(); // tvinga omritning så att övergången syns
+      curveFF.style.transition = `stroke-dashoffset ${2.4 * speed}s ease-out`;
+      curveFF.style.strokeDashoffset = 0;
+    } else { curveFF.style.strokeDasharray = "none"; curveFF.style.strokeDashoffset = 0; }
+  }
+
+  let counterAnim = null;
+  function runCounter(animate) {
+    cancelAnimationFrame(counterAnim);
+    const c = $("counter");
+    const label = LEVEL === 1 ? "" : "Träningssteg: ";
+    if (!S.steps) { c.innerHTML = ""; return; }
+    const show = n => {
+      if (LEVEL === 1) { c.innerHTML = ""; return; }
+      const lastL = S.ffLosses.length ? S.ffLosses[S.ffLosses.length - 1][1] : S.losses[S.losses.length - 1][1];
+      c.innerHTML = `${label}<b>${n.toLocaleString("sv-SE")}</b>` + (n === S.steps ? ` · förlust nu <b>${numL(lastL)}</b>` : "");
+    };
+    if (!animate) { show(S.steps); return; }
+    const t0 = performance.now(), dur = 2400 * speed, from = S.losses.length;
+    const f = now => {
+      const k = Math.min(1, (now - t0) / dur);
+      // räknaren följer samma logaritmiska skala som kurvan
+      show(Math.max(from, Math.round(Math.pow(FF_STEPS, k))));
+      if (k < 1) counterAnim = requestAnimationFrame(f);
+    };
+    counterAnim = requestAnimationFrame(f);
+  }
+
+  function render(fromStep) {
+    const sp = STEPS[S.i];
+    const isFF = sp.kind === "ff" || sp.kind === "final";
+    const s = isFF ? 0 : sp.r;
+    const sent = SENTS[s];
+    const fac = WORDS[sent.y];
+    let text;
+    if (sp.kind === "phase") text = C.phases[sp.ph].replace("{facit}", fac);
+    else if (sp.kind === "ff") text = C.ff;
+    else text = "Och sedan?";
+    $("ph").textContent = (S.i + 1) + ". " + text;
+
+    // exempel
+    const showFacit = isFF || sp.ph >= 2;
+    $("ex").innerHTML = `${sent.text} <span class="gap">${showFacit ? fac : "&nbsp;"}</span>`;
+    $("facit").innerHTML = isFF ? "Efter träningen:" : (showFacit ? `Facit: <b>${fac}</b>` : "");
+
+    // staplar och text under
+    const info = $("info");
+    info.innerHTML = "";
+    if (isFF) {
+      const p = softmax(logits(S, 0));
+      setBars(p, 0, null);
+      info.innerHTML = LEVEL === 1 ? `Nu gissar den rätt: <span class="gr">${fac}</span>.` :
+        `p(${fac}) = <b>${Math.round(p[0] * 100)} %</b> för ”${sent.text} ___”` + (LEVEL === 3 ? ` · L = <b>${numL(-Math.log(p[0]))}</b>` : "");
+    } else if (sp.ph === 0) setBars(null, null, null);
+    else if (sp.ph === 1) setBars(S.before, null, null);
+    else if (sp.ph === 2 || sp.ph === 3) {
+      setBars(S.last.p, sent.y, LEVEL === 3 ? S.last.g : null);
+      const pf = S.last.p[sent.y];
+      if (LEVEL === 2) info.innerHTML = `Den gav ”${fac}” bara ${Math.round(pf * 100)} %. Förlust: <b>${num(S.last.L)}</b>`;
+      if (LEVEL === 3) info.innerHTML = `L = −log p(${fac}) = −log ${num(pf)} = <b>${num(S.last.L)}</b>` +
+        (sp.ph === 3 ? `<br><span class="mono">z ← z − ${num(S.eta, 1)} · (p − y)</span>` : "");
+      if (LEVEL === 1 && sp.ph === 2) info.innerHTML = `Den trodde mest på ”${WORDS[S.last.p.indexOf(Math.max(...S.last.p))]}”.`;
+    } else if (sp.ph === 4) {
+      const p = softmax(logits(S, s));
+      setBars(p, sent.y, null);
+      const a = Math.round(S.last.p[sent.y] * 100), b = Math.round(p[sent.y] * 100);
+      info.innerHTML = `${fac}: ${a} % → <span class="gr">${b} %</span>` +
+        (LEVEL >= 2 ? ` · förlust ${num(S.last.L)} → <b>${num(-Math.log(p[sent.y]))}</b>` : "");
+    }
+
+    setKnobs(S.b, sp.kind === "phase" && sp.ph === 3);
+    const animateFF = sp.kind === "ff" && fromStep;
+    drawCurve(animateFF);
+    runCounter(animateFF);
+    $("final").classList.toggle("gone", sp.kind !== "final");
+    $("final").textContent = C.final || "";
+    document.querySelectorAll(".eta button").forEach(b => b.classList.toggle("on", +b.dataset.eta === S.eta));
+  }
+
+  // ---------- Steg, historik och knappar (samma mönster i alla filer) ----------
+  let S = null;
+  S = fresh();
+  let running = false, timer = null;
+  const hist = [];
+  const bk = $("bk");
+  function step() {
+    hist.push(JSON.parse(JSON.stringify(S)));
+    if (hist.length > 5000) hist.shift();
+    S.i++;
+    if (S.i >= STEPS.length) S = fresh(); // börja om (behåller vald inlärningstakt)
+    else enter(S);
+    render(true);
+    updateButtons();
+  }
+  function back() {
+    if (!hist.length) return;
+    S = hist.pop();
+    setRunning(false);
+    render(false);
+    updateButtons();
+  }
+  function updateButtons() { bk.disabled = hist.length === 0; }
+  function loop() {
+    clearTimeout(timer);
+    if (running) timer = setTimeout(() => { step(); loop(); }, (STEPS[S.i].kind === "ff" ? AUTO_DELAY * 1.6 : AUTO_DELAY) * speed);
+  }
+  let started = false;
+  function setRunning(on) {
+    running = on;
+    const pp = $("pp");
+    if (on && !started) { started = true; pp.classList.remove("primary"); }
+    if (started) pp.innerHTML = running ? "&#10074;&#10074; Pausa" : "&#9654; Spela";
+    loop();
+  }
+  function togglePlay() { setRunning(!running); }
+  function setSpeed(btn) {
+    speed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    loop();
+  }
+  document.querySelectorAll(".speed button").forEach(b => b.onclick = () => setSpeed(b));
+  // Inlärningstakt (nivå 3): gäller från nästa uppdatering
+  document.querySelectorAll(".eta button").forEach(b => b.onclick = () => { S.eta = +b.dataset.eta; render(false); });
+  $("nx").onclick = () => { step(); loop(); };
+  $("pp").onclick = togglePlay;
+  bk.onclick = back;
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); step(); loop(); }
+    else if (e.code === "KeyM") { const m = $("manual"); m.hidden = !m.hidden; }
+    else if (e.code === "Escape") location.href = HOME;
+  });
+
+  render(false);
+  updateButtons();
+</script>
+</body>
+</html>
