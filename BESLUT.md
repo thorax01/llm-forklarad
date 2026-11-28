@@ -221,3 +221,24 @@ vad, varför, vilken fil.
   - Talarmanualen ryms inte alltid utan scroll när den är öppen på nivå 3
     (CLAUDE.md undantar talarmanualen från kravet).
   - Testerna körs i Edge (Chromium). Firefox och Safari har inte provats.
+
+## Nivå 4 – Fördjupning
+
+- **En ny nivå räcker.** Alla sex fördjupningarna gäller samma idé som
+  respektive animation, så de får plats i nivå 4 utan att bryta "en idé per
+  animation". (SPEC.md, CLAUDE.md, alla filer)
+- **Startsidan har fyra nivåknappar i en rad och tangenten R.** (`index.html`)
+
+### Animation 1 – KV-cache och kontextfönster
+
+- **Tio steg per varv:** prefill, sedan "ny token → välj" per runda, en
+  jämförelse efter runda 2 och 3, och till sist "fönstret är fullt" när
+  "nöjt" läggs till. Stegnumren i stegtexten följer SPEC:s numrering (1–5),
+  så samma nummer kan återkomma. (`01-nasta-token.html`)
+- **Räkneverket räknas i koden:** med cache 3 + 1 + 1 + 1 = 6, utan cache
+  3 + 4 + 5 + 6 = 18. Staplarna har samma skala (största möjliga, 18).
+  (`01-nasta-token.html`)
+- **En vald token visas med "K V ?"** tills den har räknats genom lagren i
+  nästa runda, så att det syns att dess K och V inte finns i cachen än.
+  (`01-nasta-token.html`)
+- **Nätet är lägre på nivå 4** så att allt ryms. (`01-nasta-token.html`)

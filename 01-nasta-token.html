@@ -81,6 +81,26 @@
   /* Nätverket */
   #net { display: block; width: 100%; height: auto; max-height: 20vh; }
   .n3 #net { max-height: 15vh; }
+  .n4 #net { max-height: 9vh; }
+
+  /* Nivå 4: KV-cache, kontextfönster och räkneverk */
+  .chipRow { display: flex; gap: 1.5rem; align-items: flex-start; }
+  .chipRow #chips { flex: 1; min-width: 0; }
+  #work { display: none; width: 19rem; flex: none; font-size: .9rem; }
+  .n4 #work { display: block; }
+  #work .wr { display: flex; align-items: center; gap: .5rem; margin: .2rem 0; }
+  #work .wl { width: 6rem; color: var(--text-2); }
+  #work .wt { flex: 1; height: .9rem; background: var(--neutral); border-radius: .2rem; overflow: hidden; position: relative; }
+  #work .wf { position: absolute; left: 0; top: 0; bottom: 0; background: var(--purple); transition: width .6s; }
+  #work .wf.no { background: var(--gray-node); }
+  #work .wn { width: 2rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .kv { margin-top: .15rem; font-size: .5em; font-family: ui-monospace, Consolas, monospace; padding: 0 .3rem; border-radius: .2rem; border: 1px dashed var(--gray-node); color: var(--gray-node); line-height: 1.5; transition: background .4s, color .4s; }
+  .kv.cached { border-style: solid; border-color: var(--border); background: var(--neutral); color: var(--text-3); }
+  .kv.new { border-style: solid; border-color: var(--purple); background: var(--purple); color: #fff; }
+  .ctxwin { display: inline-flex; flex-wrap: wrap; gap: .4rem; padding: .3rem .4rem .4rem; border: .12rem dashed var(--accent-text); border-radius: var(--radius); position: relative; margin-top: 1.1rem; }
+  .ctxwin::before { content: "Kontextfönster: 6 tokens"; position: absolute; top: -1.2rem; left: .3rem; font-size: .7rem; color: var(--accent-text); white-space: nowrap; }
+  .chip.out { opacity: .3; }
+  .n4 #chips { align-items: flex-end; }
 
   /* Staplar */
   #bars { min-height: 8rem; }
@@ -138,7 +158,7 @@
     <p id="ph"></p>
 
     <p class="label" id="chipsLabel"></p>
-    <div id="chips"></div>
+    <div class="chipRow"><div id="chips"></div><div id="work"></div></div>
 
     <p class="label" id="netLabel"></p>
     <svg id="net" viewBox="0 0 680 170" role="img" aria-label="Symboliskt nätverk som tänds upp när beräkningen passerar"></svg>
@@ -262,12 +282,41 @@
         ["sample", "En token samplas, läggs till kontexten – och allt körs igen"]
       ],
       manual: "Visa att generering är autoregressiv: en framåtpassning per token, där hela kontexten (med cache) går in och en fördelning över hela vokabulären kommer ut. Logits blir sannolikheter via softmax, och sampling-inställningarna (temperatur, top-p) styr vilken token som väljs. Förenkling att nämna: bara fem kandidater visas (resten är summerade), token-ID:n och logits är påhittade men sannolikheterna är uträknade, och KV-cache och batchning tas inte upp."
+    },
+    4: {
+      title: "Generering i praktiken",
+      lead: "KV-cachen gör att varje ny token kostar lika lite – och kontextfönstret sätter gränsen.",
+      chipsLabel: "Kontext: tokens och deras K/V i cachen",
+      netLabel: "Transformerblock × N <i>(symbol – i verkligheten 30–100+ block)</i>",
+      barsLabel: "Sannolikhet efter softmax",
+      ids: true,
+      steps: [],
+      manual: "Vid generering sparas nycklar och värden (K och V) för alla tidigare tokens, så att varje ny token bara kräver en liten beräkning – räkneverket är uträknat. Kostnaden flyttas från räknekraft till minne, och kontextfönstret sätter gränsen för hur mycket text modellen kan se. Förenkling att nämna: fönstret är 6 tokens här (i verkligheten 100 000 eller mer), och cachen finns egentligen per lager och huvud."
     }
   };
+  // Nivå 4: egen steglista (n = stegnummer i SPEC, r = runda)
+  const T_NEW = "Ny token: bara den räknas genom lagren, resten hämtas ur cachen";
+  const T_PICK = "Fördelning över nästa token, en väljs";
+  const T_CMP = "Med cache växer arbetet med en token per runda – utan cache med hela texten";
+  const SEQ4 = [
+    { n: 1, kind: "prefill", r: 0, text: "Prefill: prompten körs en gång – K och V sparas i cachen" },
+    { n: 3, kind: "pick", r: 0, text: T_PICK },
+    { n: 2, kind: "new", r: 1, text: T_NEW },
+    { n: 3, kind: "pick", r: 1, text: T_PICK },
+    { n: 4, kind: "compare", r: 1, text: T_CMP },
+    { n: 2, kind: "new", r: 2, text: T_NEW },
+    { n: 3, kind: "pick", r: 2, text: T_PICK },
+    { n: 4, kind: "compare", r: 2, text: T_CMP },
+    { n: 2, kind: "new", r: 3, text: T_NEW },
+    { n: 5, kind: "full", r: 3, text: "Kontextfönstret är fullt: den äldsta token faller ur" }
+  ];
+  const WINDOW = 6;
+  // Största möjliga arbete utan cache (fyra framåtpassningar som räknar hela texten): 3 + 4 + 5 + 6
+  const MAX_WORK = ROUNDS.reduce((a, _, i) => a + START.length + i, 0);
   const C = CONTENT[LEVEL];
   document.body.classList.add("n" + LEVEL);
   const show = w => w === "." ? "”.”" : w; // en ensam punkt syns dåligt
-  const STEPS = C.steps;
+  const STEPS = LEVEL === 4 ? SEQ4 : C.steps;
 
   // ---------- Fyll i texter ----------
   document.getElementById("badge").textContent = "Nivå: " + LEVEL_NAMES[LEVEL];
@@ -333,7 +382,27 @@
 
   // ---------- Tillstånd ----------
   // S är allt som behövs för att rita ett steg. Ögonblicksbilder av S sparas i hist.
-  const fresh = () => ({ toks: START.map(t => [t[0], t[1]]), round: 0, phase: 0 });
+  const fresh = () => LEVEL === 4 ? fresh4() : ({ toks: START.map(t => [t[0], t[1]]), round: 0, phase: 0 });
+  // Nivå 4: varje token har ett K/V-tillstånd: "none" (inte räknad), "new" (räknas nu), "cached"
+  function fresh4() {
+    return { k: 0, toks: START.map(t => [t[0], t[1], "new"]), withC: START.length, withoutC: START.length };
+  }
+  function advance4(st) {
+    st.k++;
+    if (st.k >= SEQ4.length) return fresh4(); // börja om
+    const sq = SEQ4[st.k];
+    st.toks.forEach(t => { if (t[2] === "new") t[2] = "cached"; });
+    if (sq.kind === "pick" || sq.kind === "full") {
+      const w = ROUNDS[sq.r].cand[0];
+      st.toks.push([(w[0] === "." ? "" : " ") + w[0], w[2], "none"]);
+    }
+    if (sq.kind === "new") {
+      st.toks[st.toks.length - 1][2] = "new";
+      st.withC += 1;                 // med cache: bara den nya token
+      st.withoutC += st.toks.length; // utan cache: hela texten igen
+    }
+    return st;
+  }
   let S = fresh();
   let running = false, timer = null;
   const hist = [];
@@ -418,7 +487,32 @@
     return rows;
   }
 
+  function render4() {
+    const sq = SEQ4[S.k], r = ROUNDS[sq.r];
+    document.getElementById("ph").textContent = sq.n + ". " + sq.text;
+    const outN = Math.max(0, S.toks.length - WINDOW);
+    const chipHTML = (t, i) => `<span class="chip${t[2] === "none" ? " new" : ""}${i < outN ? " out" : ""}">${t[0].replace(/ /g, "&nbsp;")}` +
+      `<small>${t[1]}</small><span class="kv ${t[2]}">${t[2] === "none" ? "K V ?" : "K V"}</span></span>`;
+    chips.innerHTML = S.toks.slice(0, outN).map(chipHTML).join("") +
+      `<span class="ctxwin">${S.toks.slice(outN).map((t, j) => chipHTML(t, j + outN)).join("")}</span>`;
+    netAnimating = false;
+    if (sq.kind === "prefill" || sq.kind === "new") { animStart = performance.now(); netAnimating = true; animateNet(); }
+    else setNet(1);
+    const showDist = sq.kind === "pick" || sq.kind === "full" || sq.kind === "compare";
+    document.getElementById("barsLabel").textContent = showDist ? C.barsLabel : "Utdata (räknas fram i nästa steg)";
+    drawBars(probRows(r, true, { empty: !showDist, win: showDist }));
+    const note = document.getElementById("note");
+    note.innerHTML = "";
+    if (sq.kind === "pick") note.innerHTML = `Det troligaste väljs: <b>${show(r.cand[0][0])}</b>. Dess K och V är inte räknade än (K V ?).`;
+    if (sq.kind === "compare") note.innerHTML = `Nästa runda kostar <b>1</b> token med cache, men <b>${S.toks.length}</b> utan – och skillnaden växer med texten.`;
+    if (sq.kind === "full") note.innerHTML = `Texten är nu ${S.toks.length} tokens men fönstret rymmer ${WINDOW}: ”${S.toks[0][0].trim()}” ser modellen inte längre.`;
+    document.getElementById("work").innerHTML = `<p class="label">Tokens räknade genom lagren</p>` +
+      `<div class="wr"><span class="wl">med cache</span><span class="wt"><span class="wf" style="width:${S.withC / MAX_WORK * 100}%"></span></span><span class="wn">${S.withC}</span></div>` +
+      `<div class="wr"><span class="wl">utan cache</span><span class="wt"><span class="wf no" style="width:${S.withoutC / MAX_WORK * 100}%"></span></span><span class="wn">${S.withoutC}</span></div>`;
+  }
+
   function render() {
+    if (LEVEL === 4) return render4();
     const [kind, text] = STEPS[S.phase];
     const r = ROUNDS[S.round];
     document.getElementById("ph").textContent = (S.phase + 1) + ". " + text;
@@ -455,6 +549,7 @@
   function step() {
     hist.push(JSON.parse(JSON.stringify(S)));
     if (hist.length > 5000) hist.shift();
+    if (LEVEL === 4) { S = advance4(S); render(); updateButtons(); return; }
     S.phase++;
     if (S.phase === STEPS.length) {
       const w = ROUNDS[S.round].cand[0];
