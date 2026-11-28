@@ -200,3 +200,26 @@ vad, varför, vilken fil.
   några rattar" i SPEC). Rattarnas vinkel är b-värdet. (`06-traning.html`)
 - **Sista steget på nivå 2–3 heter "Och sedan?"**, och SPEC:s avslutande
   text visas i en blå ruta under bilden. (`06-traning.html`)
+
+## Slutkontroll
+
+- **Gjort:** `tools/shot.py alla` (skärmbilder i 1920×1080 och 2560×1440 för
+  alla sju sidor och alla nivåer, vid start och mitt i) och
+  `tools/check.py alla` (knappar, tangenter, loop, backning över ett varv, Esc).
+  Inga konsolfel, ingen scroll. Jag har tittat på skärmbilderna. Utöver det
+  har jag tagit bilder av fler steg per animation under arbetet.
+- **Rättat i slutkontrollen:** en variabel i animation 4 hette `top`
+  (krockar med `window.top`) och har bytt namn. Tidigare under arbetet:
+  korsande bågar och en tabellrad i animation 4, tabellbredd och layout i
+  animation 3, BPE-panelen i animation 2, nivå 3 i animation 1 som scrollade.
+- **`tools/check.py` väntar extra när den kommer tillbaka till första steget**,
+  eftersom reglaget i animation 5 glider dit under 0,8 s.
+
+## Olöst
+
+- Inget som hindrar användning. Två saker att känna till:
+  - Talarmanualen ryms inte alltid utan scroll när den är öppen på nivå 3
+    (CLAUDE.md undantar talarmanualen från kravet).
+  - Testerna körs i Edge (Chromium). Firefox och Safari har inte provats.
+    Reglaget i animation 5 har egen stil för Chromium och Firefox, men inte
+    för Safari (där syns standardreglaget).

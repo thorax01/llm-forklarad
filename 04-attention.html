@@ -351,8 +351,8 @@
     let h = `<table><tr><th>token</th><th>Q(fil) · K / √${D}</th><th>${v.calc === "scores" ? "" : "efter mask"}</th><th>${["weights", "out"].includes(v.calc) ? "vikt (softmax)" : ""}</th></tr>`;
     words.forEach((w, j) => {
       const future = j > i;
-      const top = ["weights", "out"].includes(v.calc) && !future && WEIGHTS[i][j] === Math.max(...WEIGHTS[i].slice(0, i + 1));
-      h += `<tr class="${future && v.calc !== "scores" ? "masked" : ""}${top ? " best" : ""}"><td>${w}${j === i ? " (sig själv)" : ""}</td>`;
+      const best = ["weights", "out"].includes(v.calc) && !future && WEIGHTS[i][j] === Math.max(...WEIGHTS[i].slice(0, i + 1));
+      h += `<tr class="${future && v.calc !== "scores" ? "masked" : ""}${best ? " best" : ""}"><td>${w}${j === i ? " (sig själv)" : ""}</td>`;
       h += `<td class="num">${future && v.calc === "scores" ? "–" : num(SCORES[i][j])}</td>`;
       h += `<td class="num">${v.calc === "scores" ? "" : (future ? "−∞" : num(SCORES[i][j]))}</td>`;
       if (["weights", "out"].includes(v.calc)) {
