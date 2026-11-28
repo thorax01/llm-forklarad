@@ -259,3 +259,20 @@ vad, varför, vilken fil.
 - **Varje sammanslagning är ett eget steg**, så nivå 4 har 14 steg per varv.
   Tabellen visar räkningen som ledde till sammanslagningen.
   (`02-tokenisering.html`)
+
+### Animation 3 – räkna med ord
+
+- **Egen karta med origo i mitten**, så att cosinuslikheten (vinkel från
+  origo) skiljer på personer och djur. Koordinaterna är handplockade, men
+  justerade så att likheten inte blir exakt 1,000 (0,996 och 0,997), som
+  skulle se påhittat ut. (`03-embeddings.html`)
+- **Uträkningen ritas som skillnadspil i stället för två pilar** ("− man",
+  "+ kvinna"). Uttrycket kung − man + kvinna är detsamma som
+  kung + (kvinna − man). Skillnaden kvinna − man ritas streckad, och samma
+  pil flyttas till kung. Med två pilar landar den första mitt bland
+  personerna och ser ut att peka på ett ord. Uträkningen står också som
+  siffror i panelen. (`03-embeddings.html`)
+- **Steg 1 visar också likheten mellan riktningarna** kvinna − man och
+  drottning − kung, uträknad. (`03-embeddings.html`)
+- **Personer och djur har två av de dämpade gruppfärgerna** från nivå 1–3.
+  (`03-embeddings.html`)

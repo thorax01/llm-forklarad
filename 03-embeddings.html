@@ -120,6 +120,27 @@
   .ctx { font-size: 1.1rem; margin: .1rem 0; padding: .15rem .4rem; border-radius: .3rem; transition: background .4s, color .4s; color: var(--text-3); }
   .ctx.on { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
   .small { font-size: .85rem; color: var(--text-2); margin: .4rem 0 0; }
+
+  /* Nivå 4: vektoraritmetik */
+  #l4 { display: none; gap: 1.5rem; align-items: flex-start; }
+  .n4 #l4 { display: flex; }
+  .n4 #stage { display: none; }
+  #map4 { display: block; flex: 1; min-width: 0; width: 100%; height: auto; max-height: 56vh; }
+  #panel4 { width: 19rem; flex: none; font-size: .95rem; }
+  .p4 circle { stroke: #fff; stroke-width: 2; }
+  .p4 text { font-size: 22px; fill: var(--text); }
+  .p4.in text { font-weight: 700; }
+  .p4.dim { opacity: .35; }
+  .a4 { stroke-width: 3; fill: none; }
+  .a4-label { font-size: 18px; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 5px; }
+  .res4 { fill: #fff; stroke: var(--green); stroke-width: 3; }
+  .res4-label { font-size: 18px; fill: var(--green); font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 5px; }
+  .nn { width: 100%; border-collapse: collapse; margin-top: .3rem; }
+  .nn td { padding: .15rem .3rem; }
+  .nn td.v { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+  .nn tr.best td { color: var(--green); font-weight: 700; }
+  .calc4 { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; line-height: 1.6; }
+  .calc4 b { color: var(--green); }
 </style>
 </head>
 <body>
@@ -145,6 +166,10 @@
     </div>
     <p id="ph"></p>
 
+    <div id="l4">
+      <svg id="map4" viewBox="0 0 1000 520" role="img" aria-label="Karta där riktningar betyder något"></svg>
+      <div id="panel4"></div>
+    </div>
     <div id="stage">
       <div id="mapWrap">
         <svg id="map" viewBox="0 0 1000 480" role="img" aria-label="Karta där ord är punkter och liknande ord ligger nära varandra"></svg>
@@ -267,8 +292,41 @@
         [5, "Sammanhanget flyttar vektorn – kontextuella embeddings (2 av 2)", { rings: true, axes: true, fil: "fordon", ctxBox: true, ctx: 2 }]
       ],
       manual: "Startvektorerna kommer från en inlärd tabell, och i modellens rum motsvarar riktningar betydelseskillnader – därför mäts likhet med vinkeln (cosinus), uträknad här från punkternas koordinater. Genom lagren blandas information från omgivande tokens in, så samma ord får olika vektorer i olika sammanhang (koppla till animation 4). Förenkling att nämna: 2D-projektionen, positionerna och talen i tabellen är handgjorda för pedagogikens skull."
+    },
+    4: {
+      title: "Räkna med ord",
+      lead: "I embedding-rummet betyder riktningar något – därför kan man räkna med ord.",
+      steps: [
+        [1, "Riktningen man → kvinna är ungefär densamma som kung → drottning", { par: true }],
+        [2, "kung − man + kvinna", { calc: "kung" }],
+        [3, "Närmaste ord: drottning", { calc: "kung", nn: true }],
+        [4, "Samma sak för djur: valp − hund + katt", { calc: "valp" }],
+        [5, "Närmaste ord: kattunge", { calc: "valp", nn: true }]
+      ],
+      manual: "I embedding-rummet motsvarar riktningar betydelseskillnader, så att man kan räkna med ord: resultatet och det närmaste ordet (cosinuslikhet) är uträknade här. Det upptäcktes i tidiga ordvektorer (word2vec) och fungerar ungefärligt, inte exakt – orden som ingår i uträkningen räknas bort, som man gör i praktiken. Förenkling att nämna: kartan är handgjord i 2D; i en riktig modell blir analogierna sämre och ofta fel."
     }
   };
+
+  // ---------- Nivå 4: handplockade koordinater (origo mitt i kartan) ----------
+  const W4 = {
+    man: [1.0, 2.0], kvinna: [3.0, 1.0], kung: [2.6, 4.2], drottning: [4.9, 2.8], pojke: [-0.5, 1.0], flicka: [1.6, 0.1],
+    hund: [-2.6, -0.6], valp: [-4.6, -1.7], katt: [-1.8, -3.0], kattunge: [-3.5, -4.4]
+  };
+  const ANALOGY = {
+    kung: { a: "kung", minus: "man", plus: "kvinna", color: "#5a4bd8" },
+    valp: { a: "valp", minus: "hund", plus: "katt", color: "#5a4bd8" }
+  };
+  const PX4 = x => 500 + x * 80, PY4 = y => 255 - y * 54;
+  const cos4 = (u, v) => (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v));
+  function analogy(key) {
+    const g = ANALOGY[key];
+    const a = W4[g.a], m = W4[g.minus], pl = W4[g.plus];
+    const mid = [a[0] - m[0], a[1] - m[1]];
+    const res = [mid[0] + pl[0], mid[1] + pl[1]];
+    const nn = Object.entries(W4).filter(([w]) => ![g.a, g.minus, g.plus].includes(w))
+      .map(([w, v]) => [w, cos4(res, v)]).sort((x, y) => y[1] - x[1]).slice(0, 3);
+    return { g, a, m, pl, mid, res, nn };
+  }
   const C = CONTENT[LEVEL];
   const STEPS = C.steps;
   const $ = id => document.getElementById(id);
@@ -345,7 +403,80 @@
     `<tr class="${r[1] === "katt" ? "hl" : ""}"><td>${r[0]}</td><td>${r[1]}</td><td class="v">[${r[2].slice(0, 3).map(v => num(v)).join(" ")} …]</td></tr><tr><td colspan="3" style="color:var(--text-3)">⋮</td></tr>`).join("");
 
   // ---------- Ritning ----------
+  function arrow4(svg, from, to, color, label, dash) {
+    const NSx = "http://www.w3.org/2000/svg";
+    const l = document.createElementNS(NSx, "line");
+    const x1 = PX4(from[0]), y1 = PY4(from[1]), x2 = PX4(to[0]), y2 = PY4(to[1]);
+    const shorten = 12 / Math.hypot(x2 - x1, y2 - y1);
+    l.setAttribute("x1", x1); l.setAttribute("y1", y1);
+    l.setAttribute("x2", x2 - (x2 - x1) * shorten); l.setAttribute("y2", y2 - (y2 - y1) * shorten);
+    l.setAttribute("class", "a4"); l.setAttribute("stroke", color); l.setAttribute("marker-end", "url(#ah4" + (color === "#063a70" ? "b" : "") + ")");
+    if (dash) l.setAttribute("stroke-dasharray", "8 6");
+    svg.appendChild(l);
+    if (label) {
+      const t = document.createElementNS(NSx, "text");
+      t.setAttribute("x", (x1 + x2) / 2 + 10); t.setAttribute("y", (y1 + y2) / 2 - 10);
+      t.setAttribute("class", "a4-label"); t.setAttribute("fill", color); t.textContent = label;
+      svg.appendChild(t);
+    }
+  }
+
+  function render4() {
+    const [n, text, v] = STEPS[S.i];
+    $("ph").textContent = n + ". " + text;
+    const svg = $("map4");
+    const nm = (x, d = 1) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(d).replace(".", ",");
+    let h = `<defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a4bd8"/></marker>` +
+      `<marker id="ah4b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#063a70"/></marker></defs>` +
+      `<line class="axis" x1="${PX4(-6)}" y1="${PY4(0)}" x2="${PX4(6)}" y2="${PY4(0)}"/><line class="axis" x1="${PX4(0)}" y1="${PY4(-4.5)}" x2="${PX4(0)}" y2="${PY4(4.5)}"/>` +
+      `<text class="axis-label" x="${PX4(0) + 6}" y="${PY4(0) + 18}">0</text>`;
+    svg.innerHTML = h;
+    const an = v.calc ? analogy(v.calc) : null;
+    const inWords = an ? [an.g.a, an.g.minus, an.g.plus] : (v.par ? ["man", "kvinna", "kung", "drottning"] : []);
+    if (v.par) {
+      arrow4(svg, W4.man, W4.kvinna, "#063a70", "");
+      arrow4(svg, W4.kung, W4.drottning, "#063a70", "");
+    }
+    if (an) {
+      // a − minus + plus = a + (plus − minus): skillnaden ritas streckad, och samma pil flyttas till a
+      arrow4(svg, an.m, an.pl, "#063a70", "", true);
+      arrow4(svg, an.a, an.res, an.g.color, `+ (${an.g.plus} − ${an.g.minus})`);
+    }
+    const NSx = "http://www.w3.org/2000/svg";
+    Object.entries(W4).forEach(([w, p]) => {
+      const g = document.createElementNS(NSx, "g");
+      const people = ["man", "kvinna", "kung", "drottning", "pojke", "flicka"].includes(w);
+      g.setAttribute("class", "p4" + (inWords.includes(w) ? " in" : "") + (an && !inWords.includes(w) && !(v.nn && w === an.nn[0][0]) ? " dim" : ""));
+      g.innerHTML = `<circle cx="${PX4(p[0])}" cy="${PY4(p[1])}" r="8" fill="${people ? "var(--g-mobler)" : "var(--g-djur)"}"/>` +
+        `<text x="${PX4(p[0]) + 13}" y="${PY4(p[1]) + 7}">${w}</text>`;
+      svg.appendChild(g);
+    });
+    if (an) {
+      const c = document.createElementNS(NSx, "circle");
+      c.setAttribute("cx", PX4(an.res[0])); c.setAttribute("cy", PY4(an.res[1])); c.setAttribute("r", 11); c.setAttribute("class", "res4");
+      svg.appendChild(c);
+      const t = document.createElementNS(NSx, "text");
+      t.setAttribute("x", PX4(an.res[0])); t.setAttribute("y", PY4(an.res[1]) + 34); t.setAttribute("text-anchor", "middle");
+      t.setAttribute("class", "res4-label"); t.textContent = "resultat";
+      svg.appendChild(t);
+    }
+    // panel
+    const P = $("panel4");
+    const vec = p => `(${nm(p[0])}; ${nm(p[1])})`;
+    if (v.par) {
+      const d1 = [W4.kvinna[0] - W4.man[0], W4.kvinna[1] - W4.man[1]], d2 = [W4.drottning[0] - W4.kung[0], W4.drottning[1] - W4.kung[1]];
+      P.innerHTML = `<p class="label">Två skillnader (räknat)</p><div class="calc4">kvinna − man = ${vec(d1)}<br>drottning − kung = ${vec(d2)}<br>` +
+        `likhet mellan riktningarna: <b>${nm(cos4(d1, d2), 2)}</b></div><p class="small">Samma riktning betyder samma sorts skillnad – här ”manlig → kvinnlig”.</p>`;
+    } else {
+      P.innerHTML = `<p class="label">Uträkning</p><div class="calc4">${an.g.a} ${vec(an.a)}<br>− ${an.g.minus} ${vec(an.m)}<br>+ ${an.g.plus} ${vec(an.pl)}<br>= <b>${vec(an.res)}</b></div>` +
+        (v.nn ? `<p class="label" style="margin-top:.7rem">Närmaste ord (cosinuslikhet)</p><table class="nn">${an.nn.map(([w, c], k) =>
+          `<tr class="${k === 0 ? "best" : ""}"><td>${w}</td><td class="v">${nm(c, 3)}</td></tr>`).join("")}</table>` +
+          `<p class="small">Orden ${an.g.a}, ${an.g.minus} och ${an.g.plus} räknas inte med.</p>` : `<p class="small">Samma som att lägga skillnaden ${an.g.plus} − ${an.g.minus} (streckad pil) på ${an.g.a}. Resultatet är en punkt i rummet – inte nödvändigtvis ett ord.</p>`);
+    }
+  }
+
   function render() {
+    if (LEVEL === 4) return render4();
     const [n, text, v] = STEPS[S.i];
     $("ph").textContent = n + ". " + text;
     const sp = speed;
