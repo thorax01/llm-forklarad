@@ -658,7 +658,8 @@ perplexitet, tokens per steg och antal steg.
   1. "Förlusten beror på antal parametrar N och antal tokens D"
   2. "Större modell → lägre förlust, men med avtagande vinst"
   3. "Beräkningsbudget: C ≈ 6 · N · D"
-  4. "För en given budget: ungefär 20 tokens per parameter är bäst"
+  4. "För en given budget finns en bästa fördelning – tumregeln är ~20 tokens
+     per parameter" (formelns eget optimum visas också; se BESLUT.md)
   5. "I praktiken tränas mindre modeller på mer data – billigare att använda"
 - **Talarmanual:** Förlusten följer förvånansvärt jämna skalningslagar, så
   att man kan förutsäga resultatet innan man tränar. Chinchilla-studien

@@ -316,3 +316,33 @@ vad, varför, vilken fil.
   300 batchsteg var från samma start. Med η = 0,5 var kurvorna nästan
   identiska och visade ingen skillnad. Texten anger stegvärdena, så
   jämförelsen är ärlig om inställningarna. (`06-traning.html`)
+
+## Animation 7 – Förträning
+
+- **Plats 3–6 i meningen har samma logits som animation 1**, eftersom det är
+  samma sammanhang ("Katten satt på" → mattan osv.). Plats 1–2 har egna
+  påhittade logits. På plats 1 gissar modellen fel ("är" före "satt"), så
+  att det syns att alla gissningar inte är rätt. Sannolikheter, förlust,
+  medelvärde och perplexitet räknas i koden. (`07-fortraning.html`)
+- **Layouten är tre rader:** datatratten, meningen med en ruta per plats,
+  och en panel med siffror eller kurva. Datatratten och meningen syns på
+  alla steg, och det som inte är aktuellt tonas ner. (`07-fortraning.html`)
+- **Datamixen (nivå 2) är påhittad men rimlig**, och märkt "illustrativ".
+  Skalsiffrorna (~10 biljoner tokens, veckor–månader, tusentals
+  grafikkort) anges som storleksordningar. (`07-fortraning.html`)
+- **Batchexemplet på nivå 3 (4 096 × 1 024 tokens per steg, 10 biljoner
+  tokens) räknas i koden** och ger cirka 2,4 miljoner steg.
+  (`07-fortraning.html`)
+- **Chinchilla-konstanterna är kontrollerade mot källan:** E ≈ 1,69,
+  A = 406,4, B = 410,7, α ≈ 0,34, β ≈ 0,28 (Hoffmann m.fl. 2022). Epoch AI:s
+  omanalys (2024) visar att just den här anpassningen är skev. Det nämns i
+  talarmanualen. (`07-fortraning.html`)
+- **Steg 4 på nivå 4 avviker från SPEC:s formulering.** Formeln själv ger
+  sitt optimum vid cirka 90 tokens per parameter för Chinchillas budget, inte
+  20. Kurvan är dock så flack att 20 tokens per parameter ger nästan samma
+  förlust (skillnad 0,007). Steget visar båda punkterna och säger det;
+  stegtexten är "För en given budget finns en bästa fördelning – tumregeln
+  är ~20 tokens per parameter". (`07-fortraning.html`, SPEC.md)
+- **Exemplet i steg 5 (8 miljarder parametrar, 15 biljoner tokens) är
+  illustrativt** och jämförs med 20 tokens per parameter vid samma budget.
+  (`07-fortraning.html`)
