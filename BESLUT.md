@@ -290,3 +290,14 @@ vad, varför, vilken fil.
   visas med en decimal för att få plats. (`04-attention.html`)
 - **Sista steget visar sex rutor** (en markerad) som symbol för att blocket
   staplas många gånger. (`04-attention.html`)
+
+### Animation 5 – top-k, top-p och entropi
+
+- **Reglaget går från 0,1 till 3,0 på nivå 4**, så att det täcker hela
+  entropikurvan. Stegen flyttar det till 0,5, 1,8, 3,0 och 0,8.
+  (`05-temperatur.html`)
+- **Entropikurvan ersätter de fem fortsättningarna på nivå 4**, och de tio
+  prickarna ersätts av kolumnerna top-k och top-p. Båda kolumnerna visar
+  omnormaliserade sannolikheter, uträknade. (`05-temperatur.html`)
+- **Steg 4 ("kombinationen i praktiken") använder T = 0,8**, där top-p
+  behåller fyra kandidater och top-k tre. (`05-temperatur.html`)

@@ -95,6 +95,24 @@
   .barhead .n { width: 7.5rem; } .barhead .z { width: 3rem; text-align: right; } .barhead .t { flex: 1; }
   .barhead .p { width: 3.6rem; text-align: right; } .barhead .d { width: 6.2rem; }
   .n1 .barhead { display: none; } .n2 .barhead .z { display: none; }
+  /* Nivå 4: top-k och top-p bredvid varandra, entropikurva i stället för fortsättningar */
+  .br .k, .br .q, .barhead .k, .barhead .q { display: none; width: 4.2rem; text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; }
+  .n4 .br .k, .n4 .br .q, .n4 .barhead .k, .n4 .barhead .q { display: block; }
+  .n4 .br .d, .n4 .barhead .d { display: none; }
+  .br .k.in, .br .q.in { color: var(--purple); font-weight: 600; }
+  .br .k.no, .br .q.no { color: var(--gray-node); }
+  .n4 .extra label { display: none; }
+  #curveBox { display: none; }
+  .n4 #curveBox { display: block; }
+  .n4 #contsBox { display: none; }
+  #hcurve { display: block; width: 100%; height: auto; }
+  #hcurve .ax { stroke: var(--gray-line); stroke-width: 1; }
+  #hcurve .tick { font-size: 11px; fill: var(--text-3); }
+  #hcurve .line { fill: none; stroke: var(--purple); stroke-width: 2.5; }
+  #hcurve .max { stroke: var(--gray-line); stroke-dasharray: 5 4; stroke-width: 1; }
+  #hcurve .pt { fill: var(--green); }
+  .kp { font-size: .95rem; color: var(--text-2); margin: .5rem 0 0; }
+  .kp b { color: var(--purple); }
 
   .slider { margin-top: .9rem; }
   .slider .row { display: flex; align-items: center; gap: 1rem; }
@@ -152,7 +170,7 @@
     <div id="stage">
       <div id="left">
         <p class="label" id="barsLabel"></p>
-        <div class="barhead"><span class="n"></span><span class="z">z<sub>i</sub></span><span class="t"></span><span class="p">p<sub>i</sub></span><span class="d">10 dragningar</span></div>
+        <div class="barhead"><span class="n"></span><span class="z">z<sub>i</sub></span><span class="t"></span><span class="p">p<sub>i</sub></span><span class="k">top-k 3</span><span class="q">top-p 0,9</span><span class="d">10 dragningar</span></div>
         <div id="bars"></div>
         <div class="slider">
           <div class="row">
@@ -169,9 +187,16 @@
         </div>
       </div>
       <div id="right">
+        <div id="curveBox">
+          <p class="label">Entropi H(T) i bitar (uträknad)</p>
+          <svg id="hcurve" viewBox="0 0 300 210" role="img" aria-label="Kurva över entropin som funktion av temperaturen"></svg>
+          <p class="kp" id="kp"></p>
+        </div>
+        <div id="contsBox">
         <p class="label" id="contsLabel"></p>
         <ol id="conts"></ol>
         <p class="small" id="contsNote"></p>
+        </div>
       </div>
     </div>
   </div>
@@ -323,8 +348,30 @@
         ["T = 2,0 med top-p 0,9: svansen skärs bort och resten normaliseras om", { T: 2.0, topP: true }]
       ],
       manual: "Att dividera logits med T före softmax skalar fördelningens skärpa – entropin ökar med T, och T → 0 blir greedy (argmax). Top-p skär bort svansen så att hög temperatur inte ger rent nonsens. Sannolikheter, entropi och top-p räknas i koden, och dragningarna görs med ett fast slumpfrö (mulberry32). Förenkling att nämna: verkliga vokabulärer har ~100 000 tokens, här visas nio."
+    },
+    4: {
+      title: "Top-k, top-p och entropi",
+      lead: "Två sätt att skära bort svansen – och ett mått på hur osäker fördelningen är.",
+      barsLabel: "Sannolikheter vid aktuell T – och vad som är kvar efter top-k och top-p",
+      sliderName: "T",
+      contsLabel: "",
+      min: 0.1, max: 3,
+      steps: [
+        ["Låg temperatur: top-k och top-p ger nästan samma sak", { T: 0.5 }],
+        ["Hög temperatur: top-k behåller alltid 3, top-p fler eller färre", { T: 1.8 }],
+        ["Entropin växer med T – mot max när fördelningen blir platt", { T: 3.0 }],
+        ["Kombinationen i praktiken: temperatur + top-p (eller top-k)", { T: 0.8 }]
+      ],
+      manual: "Top-k behåller alltid ett fast antal kandidater, top-p ett antal som beror på hur säker modellen är – båda omnormaliseras, uträknat här. Entropin mäter osäkerheten i bitar och ökar med temperaturen upp mot ett maximum (log₂ 9 ≈ 3,17 bitar för nio kandidater). Förenkling att nämna: nio kandidater i stället för ~100 000, och fler metoder (t.ex. min-p) finns."
     }
   };
+  const TOP_K = 3;
+  // top-k: de K troligaste behålls och normaliseras om
+  function topK(p) {
+    const order = p.map((x, i) => i).sort((a, b) => p[b] - p[a]).slice(0, TOP_K);
+    const s2 = order.reduce((a, i) => a + p[i], 0);
+    return p.map((x, i) => order.includes(i) ? x / s2 : 0);
+  }
   const C = CONTENT[LEVEL];
   const STEPS = C.steps;
   const $ = id => document.getElementById(id);
@@ -338,6 +385,7 @@
   $("contsLabel").textContent = C.contsLabel;
   const slider = $("temp");
   slider.min = C.min;
+  if (C.max) slider.max = C.max;
   if (LEVEL === 1) slider.insertAdjacentHTML("afterend", '<span class="name">Kreativ</span>');
 
   const AUTO_DELAY = 3600;
@@ -347,7 +395,7 @@
   // ---------- Bygg staplar och skala ----------
   $("bars").innerHTML = WORDS.map((w, i) =>
     `<div class="br" data-i="${i}"><span class="n">${w}</span><span class="z">${num(Z[i])}</span>` +
-    `<span class="t"><span class="f"></span></span><span class="p"></span><span class="d"></span></div>`).join("");
+    `<span class="t"><span class="f"></span></span><span class="p"></span><span class="k"></span><span class="q"></span><span class="d"></span></div>`).join("");
   const rows = [...document.querySelectorAll("#bars .br")];
 
   function placeTicks() {
@@ -358,6 +406,7 @@
     const pos = v => left + thumb / 2 + (slider.offsetWidth - thumb) * (v - min) / (max - min);
     const marks = LEVEL === 1 ? NAMES1.map(([v, n]) => [v, n]) :
       LEVEL === 2 ? [0.2, 0.7, 1.0, 1.5, 2.0].map(v => [v, num(v)]) :
+      LEVEL === 4 ? [0.5, 0.8, 1.0, 1.8, 3.0].map(v => [v, num(v)]) :
       [[0, "→0"], ...[0.2, 0.7, 1.0, 1.5, 2.0].map(v => [v, num(v)])];
     $("ticks").innerHTML = marks.map(([v, n]) => `<span data-v="${v}" style="left:${pos(v)}px">${n}</span>`).join("");
   }
@@ -374,12 +423,42 @@
       el.classList.toggle("out", !keep[i]);
     });
     $("tval").textContent = LEVEL === 1 ? "" : (T < GREEDY_BELOW ? "→ 0 (greedy)" : num(T, 2));
-    if (LEVEL === 3) $("entropy").textContent = num(entropy(p), 2) + " bitar";
+    if (LEVEL >= 3) $("entropy").textContent = num(entropy(p), 2) + " bitar";
+    if (LEVEL === 4) drawTopKP(T);
     document.querySelectorAll("#ticks span").forEach(s => s.classList.toggle("on", Math.abs(+s.dataset.v - T) < 0.01));
     slider.value = T;
   }
 
+  // Nivå 4: top-k- och top-p-kolumner och entropikurvan
+  const HC = { W: 300, H: 210, L: 32, R: 10, T: 10, B: 34 }, HMAX = Math.log2(WORDS.length);
+  const hx = T => HC.L + (HC.W - HC.L - HC.R) * (T - 0.1) / (3 - 0.1);
+  const hy = H => HC.T + (HC.H - HC.T - HC.B) * (1 - H / 3.4);
+  function drawTopKP(T) {
+    const p = dist(T, false).p, pk = topK(p), pp = dist(T, true).p;
+    const pct = x => x > 0 ? Math.round(x * 100) + " %" : "–";
+    rows.forEach((el, i) => {
+      const k = el.querySelector(".k"), q = el.querySelector(".q");
+      k.textContent = pct(pk[i]); k.className = "k " + (pk[i] > 0 ? "in" : "no");
+      q.textContent = pct(pp[i]); q.className = "q " + (pp[i] > 0 ? "in" : "no");
+    });
+    const nP = pp.filter(x => x > 0).length;
+    $("kp").innerHTML = `Vid T = ${num(T, 2)}: top-k behåller <b>${TOP_K}</b> kandidater, top-p behåller <b>${nP}</b>. ` +
+      `Entropi <b>${num(entropy(p), 2)}</b> av max ${num(HMAX, 2)} bitar.`;
+    const svg = $("hcurve");
+    let h = `<line class="ax" x1="${HC.L}" y1="${HC.T}" x2="${HC.L}" y2="${HC.H - HC.B}"/><line class="ax" x1="${HC.L}" y1="${HC.H - HC.B}" x2="${HC.W - HC.R}" y2="${HC.H - HC.B}"/>`;
+    [0, 1, 2, 3].forEach(v => h += `<text class="tick" x="${HC.L - 5}" y="${hy(v) + 4}" text-anchor="end">${v}</text>`);
+    [0.1, 1, 2, 3].forEach(v => h += `<text class="tick" x="${hx(v)}" y="${HC.H - HC.B + 14}" text-anchor="middle">${num(v, v < 1 ? 1 : 0)}</text>`);
+    h += `<text class="tick" x="${(HC.L + HC.W) / 2}" y="${HC.H - 4}" text-anchor="middle">temperatur T</text>`;
+    h += `<line class="max" x1="${HC.L}" y1="${hy(HMAX)}" x2="${HC.W - HC.R}" y2="${hy(HMAX)}"/><text class="tick" x="${HC.W - HC.R}" y="${hy(HMAX) - 4}" text-anchor="end">max ${num(HMAX, 2)}</text>`;
+    const pts = [];
+    for (let t = 0.1; t <= 3.0001; t += 0.02) pts.push(`${hx(t).toFixed(1)},${hy(entropy(dist(t, false).p)).toFixed(1)}`);
+    h += `<polyline class="line" points="${pts.join(" ")}"/>`;
+    h += `<circle class="pt" cx="${hx(T)}" cy="${hy(entropy(p))}" r="5"/>`;
+    svg.innerHTML = h;
+  }
+
   function drawConts(T, topP) {
+    if (LEVEL === 4) return;
     const list = continuations(T, topP);
     $("conts").innerHTML = list.map(([w, rest]) => `<li><span>…på</span> <b>${w}</b>${rest}</li>`).join("");
     // Fortsättningarna "skrivs upp" en i taget
